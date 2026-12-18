@@ -3,21 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1A73E8">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="เช็คสต็อก 2569">
     <title>ระบบตรวจนับสต็อก วันที่ 25 ธันวาคม 2569</title>
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Sarabun & Inter สำหรับภาษาไทยและตัวเลขที่คมชัด -->
+    <!-- Google Fonts: Noto Sans Thai & Prompt & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- HTML5 QR Code Scanner Library -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Sarabun', 'Inter', 'sans-serif'],
+                        sans: ['Noto Sans Thai', 'Inter', 'sans-serif'],
+                        display: ['Prompt', 'Noto Sans Thai', 'sans-serif'],
                         mono: ['Inter', 'monospace'],
                     },
                     colors: {
@@ -31,10 +41,9 @@
                     }
                 }
             }
-        }
+        };
     </script>
     <style>
-        /* ป้องกันการเด้งของหน้าจอบนมือถือและปรับแต่ง Scrollbar */
         body {
             background-color: #F4F6F9;
             -webkit-tap-highlight-color: transparent;
@@ -49,14 +58,14 @@
         input[type=number] {
             -moz-appearance: textfield;
         }
-        /* Ripple & Active scale effect แบบ Android */
+        /* Ripple & Active scale effect แบบ Material Design 3 */
         .btn-android {
-            transition: transform 0.1s ease, background-color 0.15s ease;
+            transition: transform 0.1s ease, background-color 0.15s ease, box-shadow 0.15s ease;
         }
         .btn-android:active {
             transform: scale(0.96);
         }
-        /* Custom Toast Animation */
+        /* Toast Slide-up Animation */
         @keyframes slideUp {
             from { transform: translate(-50%, 100%); opacity: 0; }
             to { transform: translate(-50%, 0); opacity: 1; }
@@ -64,88 +73,122 @@
         .toast-enter {
             animation: slideUp 0.25s cubic-bezier(0.2, 0, 0, 1) forwards;
         }
+        /* ปรับขนาดกรอบกล้อง html5-qrcode ให้พอดีจอมือถือ */
+        #html5-reader video {
+            border-radius: 1rem;
+            object-fit: cover;
+        }
     </style>
 </head>
 <body class="text-slate-800 antialiased select-none pb-24">
 
-    <!-- Top App Bar (Android Material Style) -->
+    <!-- ========================================== -->
+    <!-- TOP APP BAR (Material Design 3 Style)      -->
+    <!-- ========================================== -->
     <header class="sticky top-0 z-30 bg-android-primary text-white shadow-md">
         <div class="max-w-lg mx-auto px-4 pt-3 pb-3">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm shrink-0">
                         <i data-lucide="clipboard-check" class="w-6 h-6 text-white"></i>
                     </div>
-                    <div>
-                        <h1 class="text-base sm:text-lg font-bold leading-tight">ระบบตรวจนับสต็อก</h1>
-                        <p class="text-xs text-blue-100 font-medium">25 ธันวาคม 2569 <span class="opacity-75">(Upd. 11/12/69)</span></p>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-lg font-display font-bold leading-tight truncate">เช็คสต็อก 25 ธ.ค. 2569</h1>
+                        <div class="flex items-center gap-2 mt-0.5">
+                            <!-- ป้ายสถานะการเชื่อมต่อ Firebase -->
+                            <button type="button" onclick="openFirebaseModal()" id="sync-status-pill" class="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white/15 hover:bg-white/25 px-2 py-0.5 rounded-full backdrop-blur-sm transition">
+                                <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+                                <span id="sync-text">กำลังตรวจสอบ...</span>
+                            </button>
+                            <span class="text-[10px] text-blue-100 opacity-80 hidden sm:inline">Upd. 11/12/69</span>
+                        </div>
                     </div>
                 </div>
-                <button onclick="openConfirmResetModal()" class="p-2 rounded-full hover:bg-white/15 active:bg-white/25 transition" title="ล้างข้อมูลทั้งหมด">
-                    <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
-                </button>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="openFirebaseModal()" class="p-2 rounded-full hover:bg-white/15 active:bg-white/25 transition" title="ตั้งค่า Firebase ซิงค์ข้อมูล">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                    </button>
+                    <button type="button" onclick="openConfirmResetModal()" class="p-2 rounded-full hover:bg-white/15 active:bg-white/25 transition" title="ล้างข้อมูล">
+                        <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    </button>
+                </div>
             </div>
 
-            <!-- Mini Dashboard Summary -->
-            <div class="grid grid-cols-3 gap-2 mt-3 bg-white/10 backdrop-blur-md rounded-2xl p-2 border border-white/15">
+            <!-- Mini Dashboard Summary (Real-time จากทุกเครื่อง) -->
+            <div class="grid grid-cols-4 gap-1.5 mt-3 bg-white/10 backdrop-blur-md rounded-2xl p-2 border border-white/15">
                 <div class="text-center py-0.5">
-                    <div class="text-[11px] text-blue-100">นับแล้วทั้งหมด</div>
-                    <div id="dash-total" class="text-lg font-extrabold font-mono leading-tight">0</div>
+                    <div class="text-[10px] text-blue-100">ทั้งหมด</div>
+                    <div id="dash-total" class="text-base font-extrabold font-mono leading-tight">0</div>
                 </div>
-                <div class="text-center py-0.5 border-x border-white/15">
-                    <div class="text-[11px] text-emerald-200">ยอดตรงกัน</div>
-                    <div id="dash-match" class="text-lg font-extrabold font-mono text-emerald-300 leading-tight">0</div>
+                <div class="text-center py-0.5 border-l border-white/15">
+                    <div class="text-[10px] text-emerald-200">ตรง</div>
+                    <div id="dash-match" class="text-base font-extrabold font-mono text-emerald-300 leading-tight">0</div>
                 </div>
-                <div class="text-center py-0.5">
-                    <div class="text-[11px] text-amber-200">ยอดไม่ตรง</div>
-                    <div id="dash-diff" class="text-lg font-extrabold font-mono text-amber-300 leading-tight">0</div>
+                <div class="text-center py-0.5 border-l border-white/15">
+                    <div class="text-[10px] text-red-200">ขาด</div>
+                    <div id="dash-short" class="text-base font-extrabold font-mono text-red-300 leading-tight">0</div>
+                </div>
+                <div class="text-center py-0.5 border-l border-white/15">
+                    <div class="text-[10px] text-amber-200">เกิน</div>
+                    <div id="dash-over" class="text-base font-extrabold font-mono text-amber-300 leading-tight">0</div>
                 </div>
             </div>
         </div>
     </header>
 
-    <!-- Main Container -->
-    <main class="max-w-lg mx-auto px-3.5 pt-4">
+    <!-- Main Content -->
+    <main class="max-w-lg mx-auto px-3.5 pt-3.5">
+
+        <!-- แบนเนอร์แจ้งเตือนเมื่อยังไม่ได้ตั้งค่า Firebase (โหมด Local) -->
+        <div id="local-mode-banner" class="hidden mb-3.5 bg-amber-50 border border-amber-300 rounded-2xl p-3 flex items-center justify-between gap-2 shadow-sm">
+            <div class="flex items-start gap-2.5 min-w-0">
+                <i data-lucide="cloud-off" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                <div class="text-xs text-amber-900 leading-snug">
+                    <strong id="local-mode-banner-title" class="font-bold block">บันทึกในเครื่องชั่วคราว (Local Mode)</strong>
+                    <span id="local-mode-banner-desc" class="opacity-90">ข้อมูลยังไม่ซิงค์ข้ามเครื่อง กรุณาเชื่อมต่อ Firebase</span>
+                </div>
+            </div>
+            <button type="button" onclick="openFirebaseModal()" class="btn-android shrink-0 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm">
+                ตั้งค่า Firebase
+            </button>
+        </div>
 
         <!-- ========================================== -->
-        <!-- TAB 1: บันทึกนับสต็อก (Main Form)           -->
+        <!-- TAB 1: นับสต็อก (Record Form)               -->
         <!-- ========================================== -->
-        <section id="tab-record" class="space-y-4">
-            
-            <!-- Edit Mode Banner (แสดงเมื่อกดแก้ไขรายการ) -->
-            <div id="edit-banner" class="hidden bg-amber-50 border-l-4 border-amber-500 p-3 rounded-xl shadow-sm flex items-center justify-between">
-                <div class="flex items-center gap-2 text-amber-800">
-                    <i data-lucide="edit-3" class="w-5 h-5 text-amber-600 shrink-0"></i>
-                    <div class="text-sm font-semibold">กำลังแก้ไขรายการ: <span id="edit-part-label" class="font-mono underline"></span></div>
+        <section id="tab-record" class="space-y-3.5">
+
+            <!-- แบนเนอร์โหมดแก้ไขรายการ -->
+            <div id="edit-banner" class="hidden bg-indigo-50 border-l-4 border-indigo-600 p-3 rounded-xl shadow-sm flex items-center justify-between">
+                <div class="flex items-center gap-2 text-indigo-900 min-w-0">
+                    <i data-lucide="edit-3" class="w-5 h-5 text-indigo-600 shrink-0"></i>
+                    <div class="text-sm font-bold truncate">กำลังแก้ไข: <span id="edit-part-label" class="font-mono underline"></span></div>
                 </div>
-                <button type="button" onclick="cancelEdit()" class="text-xs bg-amber-200/80 hover:bg-amber-300 text-amber-900 font-bold px-2.5 py-1.5 rounded-lg">
+                <button type="button" onclick="cancelEdit()" class="text-xs bg-indigo-200 hover:bg-indigo-300 text-indigo-900 font-bold px-2.5 py-1.5 rounded-lg shrink-0">
                     ยกเลิก
                 </button>
             </div>
 
-            <!-- Card 1: เลือกผู้รับผิดชอบ & แถวที่นับ -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-4">
-                
-                <!-- ผู้รับผิดชอบ -->
+            <!-- Card 1: ผู้ตรวจนับ & แถวที่นับ -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-3.5">
                 <div>
                     <label for="staff-select" class="flex items-center justify-between text-sm font-bold text-slate-700 mb-1.5">
                         <span class="flex items-center gap-1.5">
                             <i data-lucide="user-check" class="w-4 h-4 text-android-primary"></i>
-                            ผู้รับผิดชอบการนับ
+                            ผู้ตรวจนับ
                         </span>
-                        <span class="text-xs font-normal text-slate-400">19 รายชื่อ</span>
+                        <span class="text-xs font-normal text-slate-400">จำค่าล่าสุดอัตโนมัติ</span>
                     </label>
                     <div class="relative">
-                        <select id="staff-select" onchange="handleStaffChange()" class="w-full appearance-none bg-slate-50 border border-slate-300 text-slate-800 text-base font-semibold rounded-xl px-3.5 py-3 pr-10 focus:outline-none focus:ring-2 focus:ring-android-primary focus:border-android-primary">
-                            <option value="ALL">-- แสดงทุกแถว (ไม่ระบุชื่อ) --</option>
-                            <!-- Populated by JS -->
+                        <select id="staff-select" onchange="handleStaffChange()" class="w-full appearance-none bg-slate-50 border border-slate-300 text-slate-800 text-sm sm:text-base font-bold rounded-xl px-3.5 py-3 pr-10 focus:outline-none focus:ring-2 focus:ring-android-primary">
+                            <option value="ALL">-- เลือกชื่อผู้ตรวจนับ (แสดงทุกแถว) --</option>
                         </select>
                         <i data-lucide="chevron-down" class="w-5 h-5 text-slate-500 absolute right-3 top-3.5 pointer-events-none"></i>
                     </div>
 
-                    <!-- แจ้งเตือนพิเศษสำหรับผู้รับผิดชอบบางคน (เช่น นับล่วงหน้า / Audit) -->
-                    <div id="staff-alert" class="hidden mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold flex items-start gap-2">
-                        <i data-lucide="calendar-clock" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                    <!-- ป้ายแจ้งเตือนหมายเหตุพิเศษ -->
+                    <div id="staff-alert" class="hidden mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-2">
+                        <i data-lucide="calendar-clock" class="w-4 h-4 text-amber-600 shrink-0"></i>
                         <span id="staff-alert-text"></span>
                     </div>
                 </div>
@@ -155,33 +198,30 @@
                     <div class="flex items-center justify-between mb-1.5">
                         <label class="flex items-center gap-1.5 text-sm font-bold text-slate-700">
                             <i data-lucide="map-pin" class="w-4 h-4 text-android-primary"></i>
-                            เลือกแถวที่นับ <span class="text-red-500">*</span>
+                            แถวที่นับ <span class="text-red-500">*</span>
                         </label>
-                        <span id="selected-row-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-android-primary">ยังไม่เลือกแถว</span>
+                        <span id="selected-row-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">ยังไม่เลือกแถว</span>
                     </div>
 
-                    <!-- Quick Pills สำหรับแถวของผู้รับผิดชอบที่เลือก -->
-                    <div id="quick-rows-container" class="flex flex-wrap gap-2 mb-2.5">
-                        <!-- Populated dynamically -->
-                    </div>
+                    <!-- ปุ่มลัดแถวเฉพาะของผู้ตรวจนับ -->
+                    <div id="quick-rows-container" class="flex flex-wrap gap-1.5 mb-2.5 max-h-36 overflow-y-auto pr-1"></div>
 
-                    <!-- Dropdown เลือกแถวทั้งหมด + ช่องพิมพ์แถวเอง -->
+                    <!-- Dropdown ทุกแถว + พิมพ์เอง -->
                     <div class="grid grid-cols-12 gap-2">
                         <div class="col-span-7 relative">
-                            <select id="row-select" onchange="handleRowDropdownChange()" class="w-full appearance-none bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl px-3 py-2.5 pr-8 focus:outline-none focus:ring-2 focus:ring-android-primary">
+                            <select id="row-select" onchange="handleRowDropdownChange()" class="w-full appearance-none bg-slate-50 border border-slate-300 text-slate-800 text-sm font-bold rounded-xl px-3 py-2.5 pr-8 focus:outline-none focus:ring-2 focus:ring-android-primary">
                                 <option value="">-- เลือกจากทุกแถว --</option>
-                                <!-- Populated by JS -->
                             </select>
                             <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-2.5 top-3 pointer-events-none"></i>
                         </div>
                         <div class="col-span-5">
-                            <input type="text" id="custom-row-input" oninput="handleCustomRowInput()" placeholder="หรือพิมพ์แถวเอง..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-bold uppercase rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-android-primary placeholder:font-normal placeholder:text-xs">
+                            <input type="text" id="custom-row-input" oninput="handleCustomRowInput()" placeholder="พิมพ์แถวเอง..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-bold uppercase rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-android-primary placeholder:font-normal placeholder:text-xs">
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Card 2: เลข Part สินค้า -->
+            <!-- Card 2: เลข Part สินค้า (Voice + Barcode Scanner) -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
                 <label for="part-input" class="flex items-center justify-between text-sm font-bold text-slate-700 mb-2">
                     <span class="flex items-center gap-1.5">
@@ -193,7 +233,7 @@
                         <span id="voice-lang-label">ภาษาพูด: EN/TH</span>
                     </button>
                 </label>
-                
+
                 <div class="flex gap-1.5">
                     <div class="relative flex-1 min-w-0">
                         <input type="text" id="part-input" oninput="this.value = this.value.toUpperCase()" placeholder="เช่น P-10294-A" autocomplete="off" class="w-full bg-slate-50 border-2 border-slate-300 text-slate-900 text-lg font-mono font-bold uppercase rounded-xl pl-3 pr-9 py-3 focus:outline-none focus:border-android-primary focus:bg-white transition">
@@ -201,19 +241,19 @@
                             <i data-lucide="x-circle" class="w-5 h-5"></i>
                         </button>
                     </div>
-                    <!-- ปุ่มพูด (Voice Input) -->
-                    <button type="button" id="voice-btn" onclick="toggleVoiceInput()" class="btn-android bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 rounded-xl flex flex-col items-center justify-center shrink-0 shadow-sm transition-colors" title="พูดเลข Part สินค้า">
-                        <i id="voice-icon" data-lucide="mic" class="w-5 h-5"></i>
+                    <!-- ปุ่มพูด (Web Speech API) -->
+                    <button type="button" id="voice-btn" onclick="toggleVoiceInput()" class="btn-android bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 rounded-xl flex flex-col items-center justify-center shrink-0 shadow-sm transition-colors">
+                        <i data-lucide="mic" class="w-5 h-5"></i>
                         <span id="voice-btn-text" class="text-[10px] font-bold mt-0.5">พูด</span>
                     </button>
-                    <!-- ปุ่มสแกนบาร์โค้ด -->
-                    <button type="button" onclick="openBarcodeScanner()" class="btn-android bg-slate-800 hover:bg-slate-700 text-white px-3.5 rounded-xl flex flex-col items-center justify-center shrink-0 shadow-sm" title="สแกนบาร์โค้ด">
+                    <!-- ปุ่มสแกนบาร์โค้ด/QR -->
+                    <button type="button" onclick="openBarcodeScanner()" class="btn-android bg-slate-800 hover:bg-slate-700 text-white px-3.5 rounded-xl flex flex-col items-center justify-center shrink-0 shadow-sm">
                         <i data-lucide="scan-line" class="w-5 h-5"></i>
-                        <span class="text-[10px] font-semibold mt-0.5">สแกน</span>
+                        <span class="text-[10px] font-bold mt-0.5">สแกน</span>
                     </button>
                 </div>
 
-                <!-- แถบสถานะกำลังฟังเสียงแบบ Real-time -->
+                <!-- แถบสถานะกำลังฟังเสียง -->
                 <div id="voice-listening-bar" class="hidden mt-2.5 p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="relative flex h-3 w-3 shrink-0">
@@ -228,98 +268,97 @@
                 </div>
             </div>
 
-            <!-- Card 3: จำนวนที่นับได้ & จำนวนในการ์ดสินค้า + คำนวณผลต่าง -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-4">
-                
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Card 3: จำนวนที่นับได้ & จำนวนในการ์ดสินค้า + ผลต่าง -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <!-- จำนวนที่นับได้ -->
-                    <div class="bg-blue-50/60 p-3 rounded-2xl border border-blue-100">
+                    <div class="bg-blue-50/70 p-3 rounded-2xl border border-blue-100">
                         <label for="counted-qty" class="block text-sm font-bold text-blue-900 mb-2 text-center">
-                            จำนวนที่นับได้จริง <span class="text-red-500">*</span>
+                            จำนวนที่นับได้ <span class="text-red-500">*</span>
                         </label>
                         <div class="flex items-center gap-2">
-                            <button type="button" onclick="adjustQty('counted-qty', -1)" class="btn-android w-12 h-12 rounded-xl bg-white border border-blue-200 text-blue-700 flex items-center justify-center shadow-sm active:bg-blue-100 shrink-0">
+                            <button type="button" onclick="adjustQty('counted-qty', -1)" class="btn-android w-12 h-12 rounded-xl bg-white border border-blue-200 text-blue-700 flex items-center justify-center shadow-sm shrink-0">
                                 <i data-lucide="minus" class="w-6 h-6 stroke-[2.5]"></i>
                             </button>
-                            <input type="number" id="counted-qty" inputmode="numeric" pattern="[0-9]*" placeholder="0" oninput="calculateVariance()" class="w-full h-12 bg-white border-2 border-blue-300 rounded-xl text-center text-2xl font-mono font-extrabold text-blue-950 focus:outline-none focus:border-android-primary">
-                            <button type="button" onclick="adjustQty('counted-qty', 1)" class="btn-android w-12 h-12 rounded-xl bg-android-primary text-white flex items-center justify-center shadow-sm active:bg-android-primaryDark shrink-0">
+                            <input type="number" id="counted-qty" inputmode="numeric" pattern="[0-9]*" min="0" placeholder="0" oninput="calculateVariance()" class="w-full h-12 bg-white border-2 border-blue-300 rounded-xl text-center text-2xl font-mono font-extrabold text-blue-950 focus:outline-none focus:border-android-primary">
+                            <button type="button" onclick="adjustQty('counted-qty', 1)" class="btn-android w-12 h-12 rounded-xl bg-android-primary text-white flex items-center justify-center shadow-sm shrink-0">
                                 <i data-lucide="plus" class="w-6 h-6 stroke-[2.5]"></i>
                             </button>
                         </div>
-                        <!-- ปุ่มลัดจำนวน +5 / +10 -->
                         <div class="grid grid-cols-2 gap-1.5 mt-2">
-                            <button type="button" onclick="adjustQty('counted-qty', 5)" class="btn-android py-1.5 rounded-lg bg-white border border-blue-200 text-blue-700 font-mono font-bold text-xs shadow-2xs active:bg-blue-100">+5</button>
-                            <button type="button" onclick="adjustQty('counted-qty', 10)" class="btn-android py-1.5 rounded-lg bg-white border border-blue-200 text-blue-700 font-mono font-bold text-xs shadow-2xs active:bg-blue-100">+10</button>
+                            <button type="button" onclick="adjustQty('counted-qty', 5)" class="btn-android py-1.5 rounded-lg bg-white border border-blue-200 text-blue-700 font-mono font-bold text-xs shadow-sm">+5</button>
+                            <button type="button" onclick="adjustQty('counted-qty', 10)" class="btn-android py-1.5 rounded-lg bg-white border border-blue-200 text-blue-700 font-mono font-bold text-xs shadow-sm">+10</button>
                         </div>
                     </div>
 
                     <!-- จำนวนในการ์ดสินค้า -->
                     <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
                         <label for="card-qty" class="block text-sm font-bold text-slate-700 mb-2 text-center">
-                            จำนวนในการ์ด (Bin Card) <span class="text-red-500">*</span>
+                            จำนวนในการ์ดสินค้า <span class="text-red-500">*</span>
                         </label>
                         <div class="flex items-center gap-2">
-                            <button type="button" onclick="adjustQty('card-qty', -1)" class="btn-android w-12 h-12 rounded-xl bg-white border border-slate-300 text-slate-700 flex items-center justify-center shadow-sm active:bg-slate-200 shrink-0">
+                            <button type="button" onclick="adjustQty('card-qty', -1)" class="btn-android w-12 h-12 rounded-xl bg-white border border-slate-300 text-slate-700 flex items-center justify-center shadow-sm shrink-0">
                                 <i data-lucide="minus" class="w-6 h-6 stroke-[2.5]"></i>
                             </button>
-                            <input type="number" id="card-qty" inputmode="numeric" pattern="[0-9]*" placeholder="0" oninput="calculateVariance()" class="w-full h-12 bg-white border-2 border-slate-300 rounded-xl text-center text-2xl font-mono font-extrabold text-slate-900 focus:outline-none focus:border-android-primary">
-                            <button type="button" onclick="adjustQty('card-qty', 1)" class="btn-android w-12 h-12 rounded-xl bg-slate-700 text-white flex items-center justify-center shadow-sm active:bg-slate-800 shrink-0">
+                            <input type="number" id="card-qty" inputmode="numeric" pattern="[0-9]*" min="0" placeholder="0" oninput="calculateVariance()" class="w-full h-12 bg-white border-2 border-slate-300 rounded-xl text-center text-2xl font-mono font-extrabold text-slate-900 focus:outline-none focus:border-android-primary">
+                            <button type="button" onclick="adjustQty('card-qty', 1)" class="btn-android w-12 h-12 rounded-xl bg-slate-700 text-white flex items-center justify-center shadow-sm shrink-0">
                                 <i data-lucide="plus" class="w-6 h-6 stroke-[2.5]"></i>
                             </button>
                         </div>
+                        <div class="grid grid-cols-2 gap-1.5 mt-2">
+                            <button type="button" onclick="adjustQty('card-qty', 5)" class="btn-android py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-mono font-bold text-xs shadow-sm">+5</button>
+                            <button type="button" onclick="adjustQty('card-qty', 10)" class="btn-android py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-mono font-bold text-xs shadow-sm">+10</button>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Real-time Variance Box -->
-                <div id="variance-box" class="rounded-2xl p-3.5 border-2 border-slate-200 bg-slate-50 flex items-center justify-between transition-colors duration-200">
+                <!-- Real-time Variance Display -->
+                <div id="variance-box" class="rounded-2xl p-3.5 border-2 border-slate-200 bg-slate-50 flex items-center justify-between transition-colors">
                     <div class="flex items-center gap-2.5">
                         <div id="variance-icon-wrap" class="w-10 h-10 rounded-xl bg-slate-200 text-slate-600 flex items-center justify-center">
-                            <i id="variance-icon" data-lucide="scale" class="w-5 h-5"></i>
+                            <i data-lucide="scale" class="w-5 h-5"></i>
                         </div>
                         <div>
-                            <div class="text-xs font-semibold text-slate-500">สรุปผลต่าง (นับได้ - การ์ด)</div>
+                            <div class="text-xs font-semibold text-slate-500">ผลต่าง (นับได้ - การ์ด)</div>
                             <div id="variance-status" class="text-sm font-bold text-slate-700">กรอกจำนวนเพื่อคำนวณ</div>
                         </div>
                     </div>
-                    <div id="variance-number" class="text-2xl font-mono font-extrabold text-slate-400">
-                        -
-                    </div>
+                    <div id="variance-number" class="text-2xl font-mono font-extrabold text-slate-400">-</div>
                 </div>
             </div>
 
-            <!-- Card 4: หมายเหตุ & Quick Chips -->
+            <!-- Card 4: หมายเหตุ & ปุ่มข้อความลัด -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
                 <label for="note-input" class="flex items-center gap-1.5 text-sm font-bold text-slate-700 mb-2">
                     <i data-lucide="message-square-plus" class="w-4 h-4 text-android-primary"></i>
                     หมายเหตุ
                 </label>
-                <input type="text" id="note-input" placeholder="ระบุรายละเอียดเพิ่มเติม (ถ้ามี)..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-android-primary focus:bg-white">
-                
-                <!-- Quick Note Chips -->
+                <input type="text" id="note-input" placeholder="ระบุเพิ่มเติม (ถ้ามี)..." class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-android-primary focus:bg-white">
                 <div class="flex flex-wrap gap-1.5 mt-2.5">
-                    <button type="button" onclick="appendNote('ตรงตามการ์ด')" class="btn-android text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-lg active:bg-emerald-100">+ ตรงตามการ์ด</button>
-                    <button type="button" onclick="appendNote('สินค้าชำรุด')" class="btn-android text-xs font-medium bg-red-50 text-red-700 border border-red-200 px-2.5 py-1.5 rounded-lg active:bg-red-100">+ สินค้าชำรุด</button>
-                    <button type="button" onclick="appendNote('หาไม่พบ')" class="btn-android text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-lg active:bg-amber-100">+ หาไม่พบ</button>
-                    <button type="button" onclick="appendNote('รอตรวจสอบซ้ำ')" class="btn-android text-xs font-medium bg-purple-50 text-purple-700 border border-purple-200 px-2.5 py-1.5 rounded-lg active:bg-purple-100">+ รอตรวจสอบซ้ำ</button>
-                    <button type="button" onclick="appendNote('การ์ดไม่อัปเดต')" class="btn-android text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1.5 rounded-lg active:bg-slate-200">+ การ์ดไม่อัปเดต</button>
+                    <button type="button" onclick="appendNote('ตรงตามการ์ด')" class="btn-android text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-lg">+ ตรงตามการ์ด</button>
+                    <button type="button" onclick="appendNote('สินค้าชำรุด')" class="btn-android text-xs font-bold bg-red-50 text-red-700 border border-red-200 px-2.5 py-1.5 rounded-lg">+ สินค้าชำรุด</button>
+                    <button type="button" onclick="appendNote('หาไม่พบ')" class="btn-android text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1.5 rounded-lg">+ หาไม่พบ</button>
+                    <button type="button" onclick="appendNote('ไม่พบป้าย')" class="btn-android text-xs font-bold bg-orange-50 text-orange-800 border border-orange-200 px-2.5 py-1.5 rounded-lg">+ ไม่พบป้าย</button>
+                    <button type="button" onclick="appendNote('รอตรวจสอบซ้ำ')" class="btn-android text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200 px-2.5 py-1.5 rounded-lg">+ รอตรวจสอบซ้ำ</button>
+                    <button type="button" onclick="appendNote('การ์ดไม่อัปเดต')" class="btn-android text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1.5 rounded-lg">+ การ์ดไม่อัปเดต</button>
                 </div>
             </div>
 
             <!-- Submit Button -->
-            <div class="pt-1 pb-4">
-                <button type="button" id="save-btn" onclick="saveStockRecord()" class="btn-android w-full bg-android-primary hover:bg-android-primaryDark text-white font-bold text-lg py-4 rounded-2xl shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2">
+            <div class="pt-1 pb-3">
+                <button type="button" id="save-btn" onclick="saveStockRecord()" class="btn-android w-full bg-android-primary hover:bg-android-primaryDark text-white font-display font-bold text-lg py-4 rounded-2xl shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2">
                     <i data-lucide="save" class="w-6 h-6"></i>
-                    <span id="save-btn-text">บันทึกข้อมูลตรวจนับ</span>
+                    <span id="save-btn-text">บันทึกรายการ</span>
                 </button>
             </div>
         </section>
 
         <!-- ========================================== -->
-        <!-- TAB 2: รายการที่บันทึก (History & Export)   -->
+        <!-- TAB 2: รายการทั้งหมด (Real-time History)    -->
         <!-- ========================================== -->
-        <section id="tab-history" class="hidden space-y-4">
-            
-            <!-- Export & Share Actions -->
+        <section id="tab-history" class="hidden space-y-3.5">
+
+            <!-- Export Buttons -->
             <div class="grid grid-cols-2 gap-2.5">
                 <button type="button" onclick="exportToCSV()" class="btn-android bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3 px-3 rounded-2xl shadow-sm flex items-center justify-center gap-2">
                     <i data-lucide="file-spreadsheet" class="w-5 h-5 shrink-0"></i>
@@ -331,49 +370,72 @@
                 </button>
             </div>
 
-            <!-- Search & Filter Bar -->
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-4 gap-2">
+                <div class="bg-white rounded-xl p-2 text-center border border-slate-200/80 shadow-sm">
+                    <div class="text-[10px] font-semibold text-slate-500">ทั้งหมด</div>
+                    <div id="hist-sum-all" class="text-lg font-mono font-extrabold text-slate-900">0</div>
+                </div>
+                <div class="bg-emerald-50 rounded-xl p-2 text-center border border-emerald-200 shadow-sm">
+                    <div class="text-[10px] font-semibold text-emerald-700">ตรง</div>
+                    <div id="hist-sum-match" class="text-lg font-mono font-extrabold text-emerald-600">0</div>
+                </div>
+                <div class="bg-red-50 rounded-xl p-2 text-center border border-red-200 shadow-sm">
+                    <div class="text-[10px] font-semibold text-red-700">ขาด</div>
+                    <div id="hist-sum-short" class="text-lg font-mono font-extrabold text-red-600">0</div>
+                </div>
+                <div class="bg-amber-50 rounded-xl p-2 text-center border border-amber-200 shadow-sm">
+                    <div class="text-[10px] font-semibold text-amber-800">เกิน</div>
+                    <div id="hist-sum-over" class="text-lg font-mono font-extrabold text-amber-600">0</div>
+                </div>
+            </div>
+
+            <!-- Search & Filters -->
             <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200/80 space-y-2.5">
                 <div class="relative">
                     <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
-                    <input type="text" id="search-input" oninput="renderHistoryList()" placeholder="ค้นหาเลข Part, แถว, ชื่อผู้รับผิดชอบ..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-android-primary">
+                    <input type="text" id="search-input" oninput="renderHistoryList()" placeholder="ค้นหาเลข Part, แถว, ผู้ตรวจนับ, หมายเหตุ..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-android-primary">
                 </div>
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex gap-1.5">
-                        <button type="button" onclick="setFilterMode('ALL')" id="filter-all" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-android-primary text-white">ทั้งหมด</button>
-                        <button type="button" onclick="setFilterMode('DIFF')" id="filter-diff" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">เฉพาะยอดไม่ตรง</button>
-                        <button type="button" onclick="setFilterMode('MATCH')" id="filter-match" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">ตรงกัน</button>
+                <div class="grid grid-cols-2 gap-2">
+                    <select id="filter-row-select" onchange="renderHistoryList()" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700">
+                        <option value="ALL">ทุกแถว</option>
+                    </select>
+                    <select id="filter-staff-select" onchange="renderHistoryList()" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700">
+                        <option value="ALL">ทุกคน</option>
+                    </select>
+                </div>
+                <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                    <div class="flex gap-1">
+                        <button type="button" onclick="setFilterMode('ALL')" id="filter-all" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-android-primary text-white">ทั้งหมด</button>
+                        <button type="button" onclick="setFilterMode('MATCH')" id="filter-match" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">ตรง</button>
+                        <button type="button" onclick="setFilterMode('SHORT')" id="filter-short" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">ขาด</button>
+                        <button type="button" onclick="setFilterMode('OVER')" id="filter-over" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">เกิน</button>
                     </div>
                     <span id="history-count-label" class="text-xs font-semibold text-slate-500">0 รายการ</span>
                 </div>
             </div>
 
-            <!-- Records List Container -->
-            <div id="history-list" class="space-y-3 pb-4">
-                <!-- Populated by JS -->
-            </div>
+            <!-- List Container -->
+            <div id="history-list" class="space-y-2.5 pb-4"></div>
         </section>
 
         <!-- ========================================== -->
-        <!-- TAB 3: ตารางผู้รับผิดชอบ (19 คน)           -->
+        <!-- TAB 3: รายชื่อ (19 พนักงาน & ยอดเรียลไทม์)  -->
         <!-- ========================================== -->
         <section id="tab-staff" class="hidden space-y-3 pb-4">
             <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 flex items-start gap-3">
-                <i data-lucide="info" class="w-5 h-5 text-android-primary shrink-0 mt-0.5"></i>
+                <i data-lucide="users" class="w-5 h-5 text-android-primary shrink-0 mt-0.5"></i>
                 <div class="text-xs text-blue-900 leading-relaxed">
                     <strong class="font-bold block text-sm mb-0.5">รายชื่อนับสต็อก วันที่ 25 ธันวาคม 2569</strong>
-                    แตะที่รายชื่อพนักงานด้านล่างเพื่อเลือกผู้รับผิดชอบและแถวที่กำหนด แล้วเริ่มบันทึกนับสต็อกได้ทันที
+                    อัปเดตจำนวนที่นับแล้วของทุกคนแบบเรียลไทม์ แตะที่รายชื่อเพื่อเลือกผู้ตรวจนับแล้วเริ่มบันทึกได้ทันที
                 </div>
             </div>
-
-            <div id="staff-list-container" class="space-y-2.5">
-                <!-- Populated by JS -->
-            </div>
+            <div id="staff-list-container" class="space-y-2.5"></div>
         </section>
-
     </main>
 
     <!-- ========================================== -->
-    <!-- BOTTOM NAVIGATION BAR (Android Style)      -->
+    <!-- BOTTOM NAVIGATION BAR                      -->
     <!-- ========================================== -->
     <nav class="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
         <div class="max-w-lg mx-auto grid grid-cols-3 h-16">
@@ -381,51 +443,115 @@
                 <div class="nav-pill bg-blue-100 px-4 py-1 rounded-full transition-colors">
                     <i data-lucide="plus-square" class="w-5 h-5"></i>
                 </div>
-                <span class="text-[11px]">บันทึกนับสต็อก</span>
+                <span class="text-[11px]">นับสต็อก</span>
             </button>
-
             <button type="button" onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center justify-center gap-1 text-slate-500 font-medium transition relative">
                 <div class="nav-pill px-4 py-1 rounded-full transition-colors relative">
                     <i data-lucide="list-checks" class="w-5 h-5"></i>
                     <span id="nav-badge" class="hidden absolute -top-0.5 right-2 bg-red-500 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
                 </div>
-                <span class="text-[11px]">รายการที่บันทึก</span>
+                <span class="text-[11px]">รายการ</span>
             </button>
-
             <button type="button" onclick="switchTab('staff')" id="nav-staff" class="flex flex-col items-center justify-center gap-1 text-slate-500 font-medium transition">
                 <div class="nav-pill px-4 py-1 rounded-full transition-colors">
                     <i data-lucide="users" class="w-5 h-5"></i>
                 </div>
-                <span class="text-[11px]">ตารางผู้รับผิดชอบ</span>
+                <span class="text-[11px]">รายชื่อ</span>
             </button>
         </div>
     </nav>
 
     <!-- ========================================== -->
-    <!-- MODAL: Barcode Scanner                     -->
+    <!-- MODAL: ตั้งค่า Firebase                     -->
     <!-- ========================================== -->
-    <div id="scanner-modal" class="hidden fixed inset-0 z-50 bg-black/90 flex flex-col justify-between p-4">
+    <div id="firebase-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-orange-100 p-2 rounded-xl text-orange-600">
+                        <i data-lucide="flame" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-display font-bold text-slate-900">ตั้งค่า Firebase ซิงค์สด</h3>
+                        <p id="fb-modal-source" class="text-[11px] text-slate-500">แหล่งค่าคอนฟิก: ยังไม่ได้ตั้งค่า</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeFirebaseModal()" class="p-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 leading-relaxed space-y-1">
+                <p class="font-bold">วิธีเชื่อมซิงค์ข้ามเครื่อง (คอม & มือถือ):</p>
+                <p>วางโค้ด <code class="bg-white px-1 rounded font-mono">firebaseConfig = { ... }</code> ทั้งก้อนด้านล่างนี้ หรือกรอกทีละช่อง แล้วกดบันทึก</p>
+            </div>
+
+            <!-- แจ้งเตือนเมื่อสิทธิ์ Firestore ไม่เพียงพอ (permission-denied) -->
+            <div id="fb-permission-alert" class="hidden bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-900 leading-relaxed space-y-2">
+                <p class="font-bold flex items-center gap-1.5 text-red-700">
+                    <i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i>
+                    สิทธิ์ Firestore ถูกปฏิเสธ (permission-denied)
+                </p>
+                <p id="fb-permission-detail" class="text-[11px] opacity-90"></p>
+                <p class="text-[11px]">ไปที่ <strong>Firebase Console &gt; Databases &amp; Storage &gt; Firestore Database &gt; Rules</strong> แล้ววางโค้ดด้านล่างนี้ (พร้อมเปิด <strong>Anonymous</strong> ใน Security &gt; Authentication &gt; Sign-in method)</p>
+                <pre id="fb-rules-snippet" class="bg-slate-900 text-emerald-300 p-2.5 rounded-lg text-[10px] font-mono overflow-x-auto select-all"></pre>
+                <button type="button" onclick="copyFirestoreRules()" class="w-full py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-[11px]">
+                    คัดลอกโค้ด Firestore Rules
+                </button>
+            </div>
+
+            <!-- ช่องวางทั้งก้อน -->
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">วางโค้ด firebaseConfig ทั้งก้อน (ดึงค่าให้อัตโนมัติ)</label>
+                <textarea id="fb-paste-area" rows="4" oninput="parseFirebasePaste()" placeholder='const firebaseConfig = { apiKey: "...", authDomain: "...", projectId: "...", ... };' class="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-android-primary"></textarea>
+            </div>
+
+            <!-- กรอกทีละช่อง -->
+            <div class="grid grid-cols-1 gap-2">
+                <input type="text" id="fb-apiKey" placeholder="apiKey" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono">
+                <input type="text" id="fb-authDomain" placeholder="authDomain" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono">
+                <input type="text" id="fb-projectId" placeholder="projectId (สำคัญ)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono">
+                <input type="text" id="fb-storageBucket" placeholder="storageBucket" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono">
+                <input type="text" id="fb-messagingSenderId" placeholder="messagingSenderId" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono">
+                <input type="text" id="fb-appId" placeholder="appId" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" onclick="clearSavedFirebaseConfig()" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+                    ล้างค่าที่บันทึกในเครื่อง
+                </button>
+                <button type="button" onclick="saveAndConnectFirebase()" class="py-3 rounded-xl bg-android-primary hover:bg-android-primaryDark text-white font-bold text-sm shadow-sm">
+                    บันทึกและเชื่อมต่อ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: Barcode / QR Scanner                -->
+    <!-- ========================================== -->
+    <div id="scanner-modal" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col justify-between p-4">
         <div class="flex items-center justify-between text-white pt-2">
             <div class="flex items-center gap-2">
                 <i data-lucide="scan-line" class="w-6 h-6 text-blue-400"></i>
-                <span class="font-bold text-base">สแกนบาร์โค้ดเลข Part</span>
+                <span class="font-bold text-base">สแกนบาร์โค้ด / QR เลข Part</span>
             </div>
             <button type="button" onclick="closeBarcodeScanner()" class="p-2 bg-white/15 rounded-full text-white">
                 <i data-lucide="x" class="w-6 h-6"></i>
             </button>
         </div>
 
-        <div class="relative w-full max-w-md mx-auto aspect-[4/3] bg-slate-900 rounded-2xl overflow-hidden border-2 border-blue-500/60 flex items-center justify-center">
-            <video id="scanner-video" class="w-full h-full object-cover" playsinline autoplay muted></video>
-            <!-- เส้นเล็งสแกน -->
-            <div class="absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]"></div>
-            <div class="absolute inset-6 border-2 border-white/40 rounded-xl pointer-events-none"></div>
-            <div id="scanner-status" class="absolute bottom-3 inset-x-3 text-center bg-black/70 text-white text-xs py-2 px-3 rounded-xl">
-                กำลังเปิดกล้อง... กรุณานำบาร์โค้ดมาจ่อในกรอบ
+        <div class="relative w-full max-w-md mx-auto bg-slate-900 rounded-2xl overflow-hidden border-2 border-blue-500/60 p-2">
+            <!-- กล่องแสดง html5-qrcode -->
+            <div id="html5-reader" class="w-full"></div>
+            <!-- กล่อง video สำหรับ Native BarcodeDetector fallback -->
+            <video id="scanner-video" class="hidden w-full aspect-[4/3] object-cover rounded-xl" playsinline autoplay muted></video>
+            <div id="scanner-status" class="mt-2 text-center bg-black/70 text-white text-xs py-2 px-3 rounded-xl">
+                กำลังเปิดกล้อง...
             </div>
         </div>
 
-        <div class="max-w-md mx-auto w-full pb-4 space-y-2">
+        <div class="max-w-md mx-auto w-full pb-4">
             <button type="button" onclick="closeBarcodeScanner()" class="w-full bg-white text-slate-900 font-bold py-3.5 rounded-xl">
                 ปิดกล้อง / กลับไปพิมพ์เอง
             </button>
@@ -435,7 +561,7 @@
     <!-- ========================================== -->
     <!-- MODAL: Custom Confirm Delete / Reset       -->
     <!-- ========================================== -->
-    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
             <div class="flex items-center gap-3 text-red-600">
                 <div class="bg-red-100 p-2.5 rounded-2xl">
@@ -445,27 +571,62 @@
             </div>
             <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed"></p>
             <div class="grid grid-cols-2 gap-2.5 pt-2">
-                <button type="button" onclick="closeConfirmModal()" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
-                    ยกเลิก
-                </button>
-                <button type="button" id="confirm-action-btn" class="py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm">
-                    ยืนยัน
-                </button>
+                <button type="button" onclick="closeConfirmModal()" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">ยกเลิก</button>
+                <button type="button" id="confirm-action-btn" class="py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm">ยืนยัน</button>
             </div>
         </div>
     </div>
 
     <!-- Toast Notification -->
     <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-semibold whitespace-nowrap max-w-[92vw]">
-        <i id="toast-icon" data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+        <span id="toast-icon-wrap" class="inline-flex items-center justify-center shrink-0">
+            <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400"></i>
+        </span>
         <span id="toast-message" class="truncate">บันทึกสำเร็จ</span>
     </div>
 
-    <!-- ========================================== -->
-    <!-- JAVASCRIPT LOGIC                           -->
-    <!-- ========================================== -->
-    <script>
-        // 1. ข้อมูลตั้งต้นจากเอกสาร "รายชื่อนับสต็อก วันที่ 25 ธันวาคม 2569 (Update 11/12/69)"
+    <!-- ============================================================== -->
+    <!-- MAIN JAVASCRIPT (ES MODULE: Firebase v13.5.1 + App Logic)      -->
+    <!-- ============================================================== -->
+    <script type="module">
+        import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+        import {
+            initializeFirestore,
+            getFirestore,
+            persistentLocalCache,
+            persistentMultipleTabManager,
+            collection,
+            doc,
+            addDoc,
+            updateDoc,
+            deleteDoc,
+            onSnapshot,
+            serverTimestamp,
+            writeBatch,
+            getDocs
+        } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+        // =========================================================================
+        // ค่า firebaseConfig ของโปรเจกต์ US-store (us-store-387d1) สำหรับซิงค์สดข้ามเครื่อง
+        // =========================================================================
+        const MY_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyDykzgEIG7LYF0T7IfEw4uhv0barPxpOw4",
+            authDomain: "us-store-387d1.firebaseapp.com",
+            projectId: "us-store-387d1",
+            storageBucket: "us-store-387d1.firebasestorage.app",
+            messagingSenderId: "548996953085",
+            appId: "1:548996953085:web:940b73aa4549f313385f94",
+            measurementId: "G-97DW5ZX2ZH"
+        };
+
+        const COLLECTION_NAME = "stock_counts_2569";
+        const LEGACY_LOCAL_RECORDS_KEY = "stock_check_25dec2569_v1";
+        const LOCAL_RECORDS_KEY = "stock_check_25dec2569_local_v2";
+        const LOCAL_FB_CONFIG_KEY = "stock_check_25dec2569_fb_config";
+        const LOCAL_LAST_STAFF_KEY = "stock_check_25dec2569_last_staff";
+
+        // ข้อมูลตั้งต้นจากเอกสาร "รายชื่อนับสต็อก วันที่ 25 ธันวาคม 2569 (Update 11/12/69)"
         const STAFF_DATA = [
             { id: 1, name: "คุณวราวุธ รักเมือง", rows: ["I", "L", "K"], note: "นับวันที่ 21/12/2569", isSpecialDate: true },
             { id: 2, name: "คุณปริญญา สิงหเดชวีระชัย", rows: ["J", "M", "N", "O"], note: "นับวันที่ 24/12/2569", isSpecialDate: true },
@@ -488,7 +649,7 @@
             { id: 19, name: "คุณปิยากร เผ่าพันธุ์", rows: ["H2", "C4"], note: "" }
         ];
 
-        // รวมรายการแถวทั้งหมดจากตาราง (เรียงลำดับสวยงาม)
+        // รายการแถวทั้งหมดในคลัง
         const ALL_ROWS = [
             "A1", "A2", "A3", "A4",
             "B1", "B2", "B3", "B4",
@@ -502,307 +663,519 @@
             "ตรวจกับ Audit"
         ];
 
-        // State Management
-        const STORAGE_KEY = 'stock_check_25dec2569_v1';
+        // ==========================================
+        // APP STATE
+        // ==========================================
         let records = [];
         let selectedRow = "";
         let editingId = null;
-        let currentFilter = 'ALL';
-        let scannerStream = null;
-        let scannerInterval = null;
+        let currentFilter = "ALL";
+        let isSaving = false;
+
+        // Firebase State
+        let firebaseApp = null;
+        let db = null;
+        let auth = null;
+        let unsubscribeSnapshot = null;
+        let isOnlineMode = false;
+        let activeConfigSource = "none"; // 'localStorage' | 'hardcoded' | 'preview' | 'none'
+        let usePreviewCollectionPath = false;
+        let previewAppId = "default-app-id";
+        let lastFirestoreError = null;
+
+        // Voice & Scanner State
         let recognition = null;
         let isListening = false;
-        let voiceLang = 'th-TH'; // สลับได้ระหว่าง 'th-TH' และ 'en-US'
-
-        // Initialization on Window Load
-        window.onload = function() {
-            loadRecords();
-            initStaffDropdown();
-            initAllRowsDropdown();
-            renderStaffDirectory();
-            handleStaffChange(); // Render initial quick pills
-            updateDashboard();
-            renderHistoryList();
-            lucide.createIcons();
-
-            // แสดงปุ่มล้างช่อง Part เมื่อมีการพิมพ์
-            const partInput = document.getElementById('part-input');
-            partInput.addEventListener('input', () => {
-                document.getElementById('clear-part-btn').classList.toggle('hidden', !partInput.value);
-            });
-
-            initSpeechRecognition();
-        };
+        let voiceLang = "th-TH";
+        let html5QrCode = null;
+        let scannerStream = null;
+        let scannerInterval = null;
+        let toastTimeout = null;
 
         // ==========================================
-        // ระบบสั่งงานด้วยเสียง (Voice Input)
+        // HELPERS
         // ==========================================
-        function initSpeechRecognition() {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRecognition) return;
+        function getDeviceLabel() {
+            const ua = navigator.userAgent || "";
+            if (/android/i.test(ua)) return "Android";
+            if (/iPad|iPhone|iPod/i.test(ua)) return "iOS";
+            return "PC";
+        }
 
-            recognition = new SpeechRecognition();
-            recognition.lang = voiceLang;
-            recognition.interimResults = true;
-            recognition.maxAlternatives = 1;
-            recognition.continuous = false;
+        function escapeHtml(str) {
+            return String(str == null ? "" : str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
 
-            recognition.onstart = () => {
-                isListening = true;
-                const btn = document.getElementById('voice-btn');
-                btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
-                btn.classList.add('bg-red-600', 'animate-pulse');
-                document.getElementById('voice-btn-text').textContent = 'ฟังอยู่...';
-                document.getElementById('voice-listening-bar').classList.remove('hidden');
-                document.getElementById('voice-live-text').textContent = 'กำลังฟังเสียง... พูดรหัส Part ได้เลย';
-            };
+        function refreshIcons() {
+            try {
+                if (window.lucide && typeof window.lucide.createIcons === "function") {
+                    window.lucide.createIcons();
+                }
+            } catch (e) {
+                console.warn("Lucide icon refresh skipped:", e);
+            }
+        }
 
-            recognition.onresult = (event) => {
-                let interimTranscript = '';
-                let finalTranscript = '';
+        function isValidConfig(cfg) {
+            if (!cfg || typeof cfg !== "object") return false;
+            const apiKey = String(cfg.apiKey || "").trim();
+            const projectId = String(cfg.projectId || "").trim();
+            if (!apiKey || !projectId) return false;
+            if (apiKey.startsWith("PASTE_") || projectId.startsWith("PASTE_")) return false;
+            return true;
+        }
 
-                for (let i = event.resultIndex; i < event.results.length; ++i) {
-                    const transcript = event.results[i][0].transcript;
-                    if (event.results[i].isFinal) {
-                        finalTranscript += transcript;
-                    } else {
-                        interimTranscript += transcript;
+        function getEffectiveFirebaseConfig() {
+            // 1. ค่าที่ผู้ใช้บันทึกผ่านหน้าต่างตั้งค่าบนเครื่องนี้
+            try {
+                const savedRaw = localStorage.getItem(LOCAL_FB_CONFIG_KEY);
+                if (savedRaw) {
+                    const parsed = JSON.parse(savedRaw);
+                    if (isValidConfig(parsed)) {
+                        return { config: parsed, source: "localStorage", isPreview: false };
                     }
                 }
-
-                const rawText = finalTranscript || interimTranscript;
-                const parsedCode = parseSpokenPartCode(rawText);
-                document.getElementById('voice-live-text').textContent = `ได้ยิน: "${rawText}" ➔ ${parsedCode}`;
-
-                if (finalTranscript) {
-                    const partInput = document.getElementById('part-input');
-                    partInput.value = parsedCode;
-                    document.getElementById('clear-part-btn').classList.toggle('hidden', !parsedCode);
-                    showToast(`แปลงเสียงเป็น: ${parsedCode}`, 'success');
-                }
-            };
-
-            recognition.onerror = (event) => {
-                if (event.error === 'not-allowed') {
-                    showToast('กรุณาอนุญาตสิทธิ์การใช้ไมโครโฟน', 'error');
-                } else if (event.error !== 'aborted') {
-                    showToast('ไม่ได้ยินเสียง กรุณาลองพูดใหม่อีกครั้ง', 'error');
-                }
-                resetVoiceUI();
-            };
-
-            recognition.onend = () => {
-                resetVoiceUI();
-            };
-        }
-
-        function toggleVoiceLang() {
-            voiceLang = voiceLang === 'th-TH' ? 'en-US' : 'th-TH';
-            document.getElementById('voice-lang-label').textContent =
-                voiceLang === 'th-TH' ? 'ภาษาพูด: EN/TH' : 'ภาษาพูด: EN ล้วน';
-            if (recognition) {
-                recognition.lang = voiceLang;
+            } catch (e) {
+                console.warn("Invalid saved Firebase config:", e);
             }
-            showToast(voiceLang === 'th-TH' ? 'โหมดพูด: ไทย + อังกฤษ' : 'โหมดพูด: ภาษาอังกฤษ (EN)', 'info');
+
+            // 2. ค่าที่ฝังไว้ในโค้ด MY_FIREBASE_CONFIG (สำหรับ GitHub Pages)
+            if (isValidConfig(MY_FIREBASE_CONFIG)) {
+                return { config: MY_FIREBASE_CONFIG, source: "hardcoded", isPreview: false };
+            }
+
+            // 3. ค่าจาก Preview Environment (ถ้ามี)
+            try {
+                if (typeof window.__firebase_config === "string" && window.__firebase_config.trim()) {
+                    const envCfg = JSON.parse(window.__firebase_config);
+                    if (isValidConfig(envCfg)) {
+                        return { config: envCfg, source: "preview", isPreview: true };
+                    }
+                } else if (window.__firebase_config && typeof window.__firebase_config === "object" && isValidConfig(window.__firebase_config)) {
+                    return { config: window.__firebase_config, source: "preview", isPreview: true };
+                }
+            } catch (e) {
+                console.warn("Failed to parse preview __firebase_config:", e);
+            }
+
+            return { config: null, source: "none", isPreview: false };
         }
 
-        function toggleVoiceInput() {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRecognition) {
-                showToast('เบราว์เซอร์นี้ไม่รองรับการสั่งงานด้วยเสียง (แนะนำ Chrome บน Android)', 'error');
+        function getStockCollectionPath() {
+            if (usePreviewCollectionPath) {
+                return `artifacts/${previewAppId}/public/data/${COLLECTION_NAME}`;
+            }
+            return COLLECTION_NAME;
+        }
+
+        function getStockCollectionRef() {
+            if (usePreviewCollectionPath) {
+                return collection(db, "artifacts", previewAppId, "public", "data", COLLECTION_NAME);
+            }
+            return collection(db, COLLECTION_NAME);
+        }
+
+        function getStockDocRef(docId) {
+            if (usePreviewCollectionPath) {
+                return doc(db, "artifacts", previewAppId, "public", "data", COLLECTION_NAME, docId);
+            }
+            return doc(db, COLLECTION_NAME, docId);
+        }
+
+        // ==========================================
+        // FIREBASE INITIALIZATION & REAL-TIME SYNC
+        // ==========================================
+        function updateSyncStatusUI(mode, label, bannerInfo = null) {
+            const dot = document.getElementById("sync-dot");
+            const text = document.getElementById("sync-text");
+            const banner = document.getElementById("local-mode-banner");
+            const bannerTitle = document.getElementById("local-mode-banner-title");
+            const bannerDesc = document.getElementById("local-mode-banner-desc");
+
+            if (text) text.textContent = label;
+            if (dot) {
+                if (mode === "online") {
+                    dot.className = "w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]";
+                } else if (mode === "connecting") {
+                    dot.className = "w-2 h-2 rounded-full bg-amber-300 animate-pulse";
+                } else if (mode === "error") {
+                    dot.className = "w-2 h-2 rounded-full bg-red-400";
+                } else {
+                    dot.className = "w-2 h-2 rounded-full bg-slate-300";
+                }
+            }
+
+            if (banner) {
+                if (bannerInfo && bannerInfo.show) {
+                    banner.classList.remove("hidden");
+                    if (bannerTitle && bannerInfo.title) bannerTitle.textContent = bannerInfo.title;
+                    if (bannerDesc && bannerInfo.desc) bannerDesc.textContent = bannerInfo.desc;
+                } else {
+                    banner.classList.add("hidden");
+                }
+            }
+        }
+
+        function updatePermissionAlertUI(errorObj) {
+            const alertEl = document.getElementById("fb-permission-alert");
+            const detailEl = document.getElementById("fb-permission-detail");
+            const rulesEl = document.getElementById("fb-rules-snippet");
+            if (!alertEl) return;
+
+            if (!errorObj) {
+                alertEl.classList.add("hidden");
                 return;
             }
-            if (!recognition) initSpeechRecognition();
 
-            if (isListening) {
-                stopVoiceInput();
-            } else {
-                try {
-                    recognition.lang = voiceLang;
-                    recognition.start();
-                } catch (e) {
-                    resetVoiceUI();
-                }
+            const path = getStockCollectionPath();
+            const uid = auth && auth.currentUser ? auth.currentUser.uid : "ยังไม่ได้ล็อกอิน (Anonymous Auth อาจยังไม่เปิด)";
+            alertEl.classList.remove("hidden");
+            if (detailEl) {
+                detailEl.textContent = `Path: /${path} | Auth UID: ${uid} | Error: ${errorObj.code || errorObj.message}`;
+            }
+            if (rulesEl) {
+                rulesEl.textContent =
+`rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /${COLLECTION_NAME}/{docId} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}`;
             }
         }
 
-        function stopVoiceInput() {
-            if (recognition && isListening) {
-                try {
-                    recognition.stop();
-                } catch (e) {}
+        async function teardownFirebase() {
+            if (unsubscribeSnapshot) {
+                try { unsubscribeSnapshot(); } catch (e) {}
+                unsubscribeSnapshot = null;
             }
-            resetVoiceUI();
-        }
-
-        function resetVoiceUI() {
-            isListening = false;
-            const btn = document.getElementById('voice-btn');
-            if (btn) {
-                btn.classList.remove('bg-red-600', 'animate-pulse');
-                btn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
-                document.getElementById('voice-btn-text').textContent = 'พูด';
-                document.getElementById('voice-listening-bar').classList.add('hidden');
+            isOnlineMode = false;
+            db = null;
+            auth = null;
+            const existingApps = getApps();
+            for (const appInst of existingApps) {
+                try { await deleteApp(appInst); } catch (e) {}
             }
+            firebaseApp = null;
         }
 
-        // แปลงคำพูดภาษาไทย/อังกฤษ ให้เป็นรหัส Part ที่สะอาด (ตัวพิมพ์ใหญ่ ไม่มีเว้นวรรค)
-        function parseSpokenPartCode(text) {
-            let result = text.trim();
+        async function initFirebaseConnection() {
+            await teardownFirebase();
+            lastFirestoreError = null;
+            updatePermissionAlertUI(null);
 
-            // 1. แปลงสัญลักษณ์และคำเชื่อม
-            result = result
-                .replace(/ขีดกลาง|ขีด|แดช|dash|hyphen/gi, '-')
-                .replace(/ทับ|สแลช|slash/gi, '/')
-                .replace(/จุด|ดอท|dot/gi, '.')
-                .replace(/อันเดอร์สกอร์|underscore/gi, '_');
+            const { config, source, isPreview } = getEffectiveFirebaseConfig();
+            activeConfigSource = source;
+            usePreviewCollectionPath = isPreview;
+            previewAppId = typeof window.__app_id === "string" && window.__app_id.trim()
+                ? window.__app_id.trim()
+                : "default-app-id";
 
-            // 2. แปลงตัวเลขไทยและคำอ่านตัวเลขภาษาไทย
-            const thaiDigits = { '๐': '0', '๑': '1', '๒': '2', '๓': '3', '๔': '4', '๕': '5', '๖': '6', '๗': '7', '๘': '8', '๙': '9' };
-            result = result.replace(/[๐-๙]/g, m => thaiDigits[m]);
+            if (!config) {
+                updateSyncStatusUI("local", "Local Mode (ในเครื่อง)", {
+                    show: true,
+                    title: "บันทึกในเครื่องชั่วคราว (Local Mode)",
+                    desc: "ข้อมูลยังไม่ซิงค์ข้ามเครื่อง กดปุ่มเพื่อเชื่อมต่อ Firebase"
+                });
+                loadLocalRecords();
+                return;
+            }
 
-            const thaiNumWords = [
-                [/ศูนย์/g, '0'], [/หนึ่ง|เอ็ด/g, '1'], [/สอง|ยี่/g, '2'], [/สาม/g, '3'], [/สี่/g, '4'],
-                [/ห้า/g, '5'], [/หก/g, '6'], [/เจ็ด/g, '7'], [/แปด/g, '8'], [/เก้า/g, '9']
-            ];
-            thaiNumWords.forEach(([regex, digit]) => {
-                result = result.replace(regex, digit);
-            });
+            updateSyncStatusUI("connecting", "กำลังเชื่อมต่อ...", { show: false });
 
-            // 3. แปลงคำอ่านตัวอักษรภาษาอังกฤษที่พูดเป็นภาษาไทย (A-Z)
-            const phoneticMap = [
-                [/เอ|เอบี/gi, (m) => m === 'เอบี' ? 'AB' : 'A'],
-                [/บี/g, 'B'], [/ซี/g, 'C'], [/ดี/g, 'D'], [/อี/g, 'E'],
-                [/เอฟ/g, 'F'], [/จี/g, 'G'], [/เอช/g, 'H'], [/ไอ/g, 'I'],
-                [/เจ/g, 'J'], [/เค/g, 'K'], [/แอล/g, 'L'], [/เอ็ม/g, 'M'],
-                [/เอ็น/g, 'N'], [/โอ/g, 'O'], [/พี/g, 'P'], [/คิว/g, 'Q'],
-                [/อาร์|อา/g, 'R'], [/เอส/g, 'S'], [/ที/g, 'T'], [/ยู/g, 'U'],
-                [/วี/g, 'V'], [/ดับเบิลยู|ดับเบิ้ลยู/g, 'W'], [/เอ็กซ์|เอ็ก/g, 'X'],
-                [/วาย/g, 'Y'], [/แซด|ซีด/g, 'Z']
-            ];
-            phoneticMap.forEach(([regex, letter]) => {
-                result = result.replace(regex, letter);
-            });
-
-            // 4. ลบช่องว่างทั้งหมดและแปลงเป็นตัวพิมพ์ใหญ่
-            result = result.replace(/\s+/g, '').toUpperCase();
-            return result;
-        }
-
-        // โหลดข้อมูลจาก LocalStorage
-        function loadRecords() {
             try {
-                const saved = localStorage.getItem(STORAGE_KEY);
-                records = saved ? JSON.parse(saved) : [];
+                firebaseApp = initializeApp(config);
+                auth = getAuth(firebaseApp);
+
+                // พยายามเปิด Offline Persistence เพื่อให้ใช้งานได้แม้เน็ตหลุดชั่วคราว
+                try {
+                    db = initializeFirestore(firebaseApp, {
+                        localCache: persistentLocalCache({
+                            tabManager: persistentMultipleTabManager()
+                        })
+                    });
+                } catch (cacheErr) {
+                    db = getFirestore(firebaseApp);
+                }
+
+                // ยืนยันตัวตนเบื้องหลัง (Custom Token สำหรับ Preview หรือ Anonymous สำหรับ GitHub Pages)
+                try {
+                    if (isPreview && typeof window.__initial_auth_token === "string" && window.__initial_auth_token.trim()) {
+                        await signInWithCustomToken(auth, window.__initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (authErr) {
+                    console.warn("Firebase Auth Warning:", authErr);
+                    // ดำเนินการต่อเพื่อให้ Firestore แจ้งผลตาม Rules (กรณี Test mode ไม่ต้องใช้ auth)
+                }
+
+                // ฟังข้อมูลแบบ Real-time
+                const colRef = getStockCollectionRef();
+                unsubscribeSnapshot = onSnapshot(
+                    colRef,
+                    (snapshot) => {
+                        const list = [];
+                        snapshot.forEach((docSnap) => {
+                            const data = docSnap.data() || {};
+                            let tsMs = Number(data.createdAtMs) || 0;
+                            if (!tsMs && data.createdAt && typeof data.createdAt.toMillis === "function") {
+                                tsMs = data.createdAt.toMillis();
+                            }
+                            const counted = Number(data.countedQty) || 0;
+                            const card = Number(data.cardQty) || 0;
+                            const variance = typeof data.variance === "number" ? data.variance : (counted - card);
+
+                            list.push({
+                                id: docSnap.id,
+                                row: String(data.row || ""),
+                                partNo: String(data.partNo || ""),
+                                countedQty: counted,
+                                cardQty: card,
+                                variance: variance,
+                                note: String(data.note || ""),
+                                counterName: String(data.counterName || data.staffName || "ไม่ระบุชื่อ"),
+                                deviceLabel: String(data.deviceLabel || "Web"),
+                                timeOnly: String(data.timeOnly || ""),
+                                createdAtStr: String(data.createdAtStr || ""),
+                                createdAtMs: tsMs
+                            });
+                        });
+
+                        // เรียงลำดับจากใหม่ไปเก่าฝั่ง Client
+                        list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+                        records = list;
+                        isOnlineMode = true;
+                        lastFirestoreError = null;
+                        updatePermissionAlertUI(null);
+                        updateSyncStatusUI("online", "ออนไลน์ • ซิงค์สด", { show: false });
+                        updateAllViews();
+                    },
+                    (err) => {
+                        console.error("Firestore Snapshot Error:", err);
+                        isOnlineMode = false;
+                        lastFirestoreError = err;
+
+                        if (err && err.code === "permission-denied") {
+                            updatePermissionAlertUI(err);
+                            updateSyncStatusUI("error", "ไม่มีสิทธิ์ Firebase", {
+                                show: true,
+                                title: "เชื่อมต่อไม่ได้: สิทธิ์ Firestore ถูกปฏิเสธ",
+                                desc: "กรุณาเปิด Anonymous Auth และตั้งค่า Rules ใน Firebase Console"
+                            });
+                            showToast("สิทธิ์ Firebase ถูกปฏิเสธ — กดปุ่มตั้งค่าเพื่อดูวิธีแก้", "error");
+                        } else {
+                            updateSyncStatusUI("error", "เชื่อมต่อไม่ได้ (Local)", {
+                                show: true,
+                                title: "เชื่อมต่อ Firebase ไม่สำเร็จ",
+                                desc: "สลับมาใช้ข้อมูลในเครื่องชั่วคราว ตรวจสอบค่าคอนฟิกหรืออินเทอร์เน็ต"
+                            });
+                            showToast("เชื่อมต่อ Firebase ไม่สำเร็จ สลับเป็นโหมดในเครื่อง", "error");
+                        }
+                        loadLocalRecords();
+                    }
+                );
+            } catch (initErr) {
+                console.error("Firebase Init Error:", initErr);
+                isOnlineMode = false;
+                lastFirestoreError = initErr;
+                updateSyncStatusUI("error", "ตั้งค่า Firebase ผิดพลาด", {
+                    show: true,
+                    title: "ค่า Firebase Config ไม่ถูกต้อง",
+                    desc: "กรุณาตรวจสอบค่า apiKey / projectId อีกครั้ง"
+                });
+                loadLocalRecords();
+            }
+        }
+
+        // ==========================================
+        // LOCAL STORAGE FALLBACK
+        // ==========================================
+        function loadLocalRecords() {
+            try {
+                const saved = localStorage.getItem(LOCAL_RECORDS_KEY);
+                if (saved) {
+                    records = JSON.parse(saved);
+                } else {
+                    const legacy = localStorage.getItem(LEGACY_LOCAL_RECORDS_KEY);
+                    if (legacy) {
+                        const parsedLegacy = JSON.parse(legacy);
+                        records = parsedLegacy.map((item) => {
+                            const counted = Number(item.countedQty) || 0;
+                            const card = Number(item.cardQty) || 0;
+                            return {
+                                id: String(item.id || Date.now()),
+                                row: String(item.row || ""),
+                                partNo: String(item.partNo || ""),
+                                countedQty: counted,
+                                cardQty: card,
+                                variance: typeof item.variance === "number"
+                                    ? item.variance
+                                    : (typeof item.diff === "number" ? item.diff : counted - card),
+                                note: String(item.note || ""),
+                                counterName: String(item.counterName || item.staffName || "ไม่ระบุชื่อ"),
+                                deviceLabel: String(item.deviceLabel || getDeviceLabel()),
+                                timeOnly: String(item.timeOnly || ""),
+                                createdAtStr: String(item.createdAtStr || item.createdAt || ""),
+                                createdAtMs: Number(item.createdAtMs) || Date.now()
+                            };
+                        });
+                    } else {
+                        records = [];
+                    }
+                }
             } catch (e) {
-                console.error("Failed to load from localStorage", e);
                 records = [];
             }
+            updateAllViews();
         }
 
-        // บันทึกข้อมูลลง LocalStorage
-        function persistRecords() {
+        function persistLocalRecords() {
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-                updateDashboard();
-                renderHistoryList();
-                renderStaffDirectory(); // อัปเดตตัวนับของแต่ละคน
+                localStorage.setItem(LOCAL_RECORDS_KEY, JSON.stringify(records));
             } catch (e) {
-                showToast("เกิดข้อผิดพลาดในการบันทึกหน่วยความจำ", "error");
+                console.error("LocalStorage save error:", e);
             }
+            updateAllViews();
         }
 
-        // สร้างตัวเลือกผู้รับผิดชอบ 19 คนใน Dropdown
-        function initStaffDropdown() {
-            const select = document.getElementById('staff-select');
-            STAFF_DATA.forEach(staff => {
-                const opt = document.createElement('option');
-                opt.value = staff.id;
-                const extra = staff.note ? ` (${staff.note})` : '';
-                opt.textContent = `${staff.id}. ${staff.name} [แถว: ${staff.rows.join(', ')}]${extra}`;
-                select.appendChild(opt);
+        // ==========================================
+        // INITIALIZATION
+        // ==========================================
+        function populateDropdowns() {
+            const staffSelect = document.getElementById("staff-select");
+            const filterStaffSelect = document.getElementById("filter-staff-select");
+            const rowSelect = document.getElementById("row-select");
+            const filterRowSelect = document.getElementById("filter-row-select");
+
+            STAFF_DATA.forEach((staff) => {
+                const opt = document.createElement("option");
+                opt.value = staff.name;
+                const extra = staff.note ? ` (${staff.note})` : "";
+                opt.textContent = `${staff.id}. ${staff.name} [${staff.rows.join(", ")}]${extra}`;
+                staffSelect.appendChild(opt);
+
+                const fOpt = document.createElement("option");
+                fOpt.value = staff.name;
+                fOpt.textContent = `${staff.id}. ${staff.name}`;
+                filterStaffSelect.appendChild(fOpt);
+            });
+
+            ALL_ROWS.forEach((rowName) => {
+                const opt = document.createElement("option");
+                opt.value = rowName;
+                opt.textContent = rowName === "ตรวจกับ Audit" ? rowName : `แถว ${rowName}`;
+                rowSelect.appendChild(opt);
+
+                const fOpt = document.createElement("option");
+                fOpt.value = rowName;
+                fOpt.textContent = rowName === "ตรวจกับ Audit" ? rowName : `แถว ${rowName}`;
+                filterRowSelect.appendChild(fOpt);
             });
         }
 
-        // สร้างตัวเลือกแถวทั้งหมดใน Dropdown
-        function initAllRowsDropdown() {
-            const select = document.getElementById('row-select');
-            ALL_ROWS.forEach(r => {
-                const opt = document.createElement('option');
-                opt.value = r;
-                opt.textContent = `แถว ${r}`;
-                select.appendChild(opt);
-            });
-        }
+        function initApp() {
+            populateDropdowns();
 
-        // เมื่อเปลี่ยนผู้รับผิดชอบ
-        function handleStaffChange() {
-            const val = document.getElementById('staff-select').value;
-            const alertBox = document.getElementById('staff-alert');
-            const alertText = document.getElementById('staff-alert-text');
-            const pillsContainer = document.getElementById('quick-rows-container');
-            pillsContainer.innerHTML = '';
+            // คืนค่าผู้ตรวจนับล่าสุดที่เลือกไว้
+            const lastStaff = localStorage.getItem(LOCAL_LAST_STAFF_KEY);
+            const staffSelect = document.getElementById("staff-select");
+            if (lastStaff && STAFF_DATA.some((s) => s.name === lastStaff)) {
+                staffSelect.value = lastStaff;
+            }
+            window.handleStaffChange();
 
-            if (val === 'ALL') {
-                alertBox.classList.add('hidden');
-                // แสดงปุ่มลัดแถวยอดนิยมบางส่วนหรือแจ้งให้เลือกจาก Dropdown
-                const hint = document.createElement('div');
-                hint.className = "text-xs text-slate-400 italic py-1";
-                hint.textContent = "เลือกชื่อผู้รับผิดชอบด้านบนเพื่อแสดงปุ่มลัดแถว หรือเลือกแถวจากรายการด้านล่าง";
-                pillsContainer.appendChild(hint);
-                return;
+            // แสดง/ซ่อนปุ่มล้างช่อง Part
+            const partInput = document.getElementById("part-input");
+            if (partInput) {
+                partInput.addEventListener("input", () => {
+                    const clearBtn = document.getElementById("clear-part-btn");
+                    if (clearBtn) clearBtn.classList.toggle("hidden", !partInput.value);
+                });
             }
 
-            const staff = STAFF_DATA.find(s => s.id == val);
-            if (!staff) return;
+            initSpeechRecognition();
+            updateAllViews();
+            refreshIcons();
+            initFirebaseConnection();
+        }
 
-            // แสดงแจ้งเตือนพิเศษหากเป็นวันนับล่วงหน้า (21/12 หรือ 24/12) หรือ Audit
+        // ==========================================
+        // STAFF & ROW SELECTION
+        // ==========================================
+        function renderQuickRowPills(staffName) {
+            const alertBox = document.getElementById("staff-alert");
+            const alertText = document.getElementById("staff-alert-text");
+            const pillsContainer = document.getElementById("quick-rows-container");
+            pillsContainer.innerHTML = "";
+
+            if (staffName === "ALL") {
+                alertBox.classList.add("hidden");
+                pillsContainer.innerHTML = `<span class="text-xs text-slate-400 italic py-1">เลือกชื่อผู้ตรวจนับด้านบนเพื่อแสดงปุ่มลัดแถว</span>`;
+                return null;
+            }
+
+            const staff = STAFF_DATA.find((s) => s.name === staffName);
+            if (!staff) return null;
+
             if (staff.note) {
-                alertBox.classList.remove('hidden');
-                alertText.textContent = `หมายเหตุพิเศษของ ${staff.name}: ${staff.note}`;
+                alertBox.classList.remove("hidden");
+                alertText.textContent = `หมายเหตุพิเศษ: ${staff.note}`;
             } else {
-                alertBox.classList.add('hidden');
+                alertBox.classList.add("hidden");
             }
 
-            // สร้างปุ่มลัด (Quick Pills) เฉพาะแถวที่คนนั้นรับผิดชอบ
-            staff.rows.forEach(rowName => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
+            staff.rows.forEach((rowName) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
                 const isSelected = selectedRow === rowName;
-                btn.className = `btn-android px-4 py-2.5 rounded-xl font-bold text-sm border-2 transition flex items-center gap-1.5 ${
-                    isSelected 
-                    ? 'bg-android-primary text-white border-android-primary shadow-sm' 
-                    : 'bg-blue-50/80 text-android-primary border-blue-200 hover:bg-blue-100'
+                btn.className = `btn-android px-3 py-1.5 rounded-xl font-bold text-xs border-2 transition ${
+                    isSelected
+                        ? "bg-android-primary text-white border-android-primary shadow-sm"
+                        : "bg-blue-50 text-android-primary border-blue-200 hover:bg-blue-100"
                 }`;
-                btn.innerHTML = `<span>แถว ${rowName}</span>`;
-                btn.onclick = () => selectRow(rowName);
+                btn.textContent = rowName === "ตรวจกับ Audit" ? rowName : `แถว ${rowName}`;
+                btn.onclick = () => window.selectRow(rowName);
                 pillsContainer.appendChild(btn);
             });
 
-            // หากผู้รับผิดชอบมีแถวเดียว ให้เลือกให้อัตโนมัติเลยเพื่อความรวดเร็ว
-            if (staff.rows.length === 1 && !editingId) {
-                selectRow(staff.rows[0]);
-            }
+            return staff;
         }
 
-        // ฟังก์ชันกำหนดค่าแถวที่เลือก
-        function selectRow(rowName) {
-            selectedRow = rowName.trim().toUpperCase();
-            if (rowName === "ตรวจกับ Audit") selectedRow = "ตรวจกับ Audit";
+        window.handleStaffChange = function () {
+            const staffName = document.getElementById("staff-select").value;
+            try {
+                localStorage.setItem(LOCAL_LAST_STAFF_KEY, staffName);
+            } catch (e) {}
 
-            // อัปเดต Badge ด้านบน
-            const badge = document.getElementById('selected-row-badge');
+            const staff = renderQuickRowPills(staffName);
+            if (staff && staff.rows.length === 1 && !editingId && selectedRow !== staff.rows[0]) {
+                window.selectRow(staff.rows[0]);
+            }
+        };
+
+        window.selectRow = function (rowName) {
+            const trimmed = String(rowName || "").trim();
+            selectedRow = trimmed === "ตรวจกับ Audit" ? "ตรวจกับ Audit" : trimmed.toUpperCase();
+            const badge = document.getElementById("selected-row-badge");
             if (selectedRow) {
-                badge.textContent = `แถว: ${selectedRow}`;
-                badge.className = "text-xs font-extrabold px-3 py-1 rounded-full bg-android-primary text-white shadow-xs";
+                badge.textContent = selectedRow === "ตรวจกับ Audit" ? selectedRow : `แถว: ${selectedRow}`;
+                badge.className = "text-xs font-extrabold px-3 py-0.5 rounded-full bg-android-primary text-white shadow-sm";
             } else {
                 badge.textContent = "ยังไม่เลือกแถว";
-                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-android-primary";
+                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500";
             }
 
-            // Sync กับ Dropdown และ Custom input
-            const dropdown = document.getElementById('row-select');
-            const customInput = document.getElementById('custom-row-input');
+            const dropdown = document.getElementById("row-select");
+            const customInput = document.getElementById("custom-row-input");
             if (ALL_ROWS.includes(selectedRow)) {
                 dropdown.value = selectedRow;
                 customInput.value = "";
@@ -810,56 +1183,53 @@
                 dropdown.value = "";
                 customInput.value = selectedRow;
             }
+            renderQuickRowPills(document.getElementById("staff-select").value);
+        };
 
-            // Re-render quick pills เพื่ออัปเดตสถานะ Active
-            handleStaffChange();
-        }
-
-        function handleRowDropdownChange() {
-            const val = document.getElementById('row-select').value;
+        window.handleRowDropdownChange = function () {
+            const val = document.getElementById("row-select").value;
             if (val) {
-                document.getElementById('custom-row-input').value = "";
-                selectRow(val);
+                document.getElementById("custom-row-input").value = "";
+                window.selectRow(val);
             }
-        }
+        };
 
-        function handleCustomRowInput() {
-            const val = document.getElementById('custom-row-input').value.trim().toUpperCase();
-            document.getElementById('row-select').value = "";
+        window.handleCustomRowInput = function () {
+            const val = document.getElementById("custom-row-input").value.trim().toUpperCase();
+            document.getElementById("row-select").value = "";
             selectedRow = val;
-            const badge = document.getElementById('selected-row-badge');
+            const badge = document.getElementById("selected-row-badge");
             if (selectedRow) {
                 badge.textContent = `แถว: ${selectedRow}`;
-                badge.className = "text-xs font-extrabold px-3 py-1 rounded-full bg-android-primary text-white";
+                badge.className = "text-xs font-extrabold px-3 py-0.5 rounded-full bg-android-primary text-white";
             } else {
                 badge.textContent = "ยังไม่เลือกแถว";
-                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-android-primary";
+                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500";
             }
-            handleStaffChange();
-        }
+            renderQuickRowPills(document.getElementById("staff-select").value);
+        };
 
-        // เพิ่ม/ลด จำนวนด้วยปุ่ม + และ -
-        function adjustQty(inputId, delta) {
+        // ==========================================
+        // FORM CONTROLS & VARIANCE
+        // ==========================================
+        window.adjustQty = function (inputId, delta) {
             const input = document.getElementById(inputId);
             let current = parseInt(input.value, 10);
             if (isNaN(current)) current = 0;
-            const nextVal = Math.max(0, current + delta);
-            input.value = nextVal;
-            calculateVariance();
-        }
+            input.value = Math.max(0, current + delta);
+            window.calculateVariance();
+        };
 
-        // คำนวณผลต่าง (Variance) แบบ Real-time
-        function calculateVariance() {
-            const countedRaw = document.getElementById('counted-qty').value;
-            const cardRaw = document.getElementById('card-qty').value;
+        window.calculateVariance = function () {
+            const countedRaw = document.getElementById("counted-qty").value;
+            const cardRaw = document.getElementById("card-qty").value;
+            const box = document.getElementById("variance-box");
+            const iconWrap = document.getElementById("variance-icon-wrap");
+            const statusEl = document.getElementById("variance-status");
+            const numEl = document.getElementById("variance-number");
 
-            const box = document.getElementById('variance-box');
-            const iconWrap = document.getElementById('variance-icon-wrap');
-            const statusEl = document.getElementById('variance-status');
-            const numEl = document.getElementById('variance-number');
-
-            if (countedRaw === '' || cardRaw === '') {
-                box.className = "rounded-2xl p-3.5 border-2 border-slate-200 bg-slate-50 flex items-center justify-between transition-colors duration-200";
+            if (countedRaw === "" || cardRaw === "") {
+                box.className = "rounded-2xl p-3.5 border-2 border-slate-200 bg-slate-50 flex items-center justify-between transition-colors";
                 iconWrap.className = "w-10 h-10 rounded-xl bg-slate-200 text-slate-600 flex items-center justify-center";
                 statusEl.className = "text-sm font-bold text-slate-700";
                 statusEl.textContent = "กรอกจำนวนเพื่อคำนวณ";
@@ -873,223 +1243,392 @@
             const diff = counted - card;
 
             if (diff === 0) {
-                // ตรงกัน (สีเขียว)
-                box.className = "rounded-2xl p-3.5 border-2 border-emerald-300 bg-emerald-50 flex items-center justify-between transition-colors duration-200";
+                box.className = "rounded-2xl p-3.5 border-2 border-emerald-300 bg-emerald-50 flex items-center justify-between transition-colors";
                 iconWrap.className = "w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center";
                 statusEl.className = "text-sm font-bold text-emerald-800";
                 statusEl.textContent = "ยอดตรงกับการ์ด (Match)";
                 numEl.className = "text-2xl font-mono font-extrabold text-emerald-600";
                 numEl.textContent = "0";
             } else if (diff < 0) {
-                // ขาด (สีแดง)
-                box.className = "rounded-2xl p-3.5 border-2 border-red-300 bg-red-50 flex items-center justify-between transition-colors duration-200";
+                box.className = "rounded-2xl p-3.5 border-2 border-red-300 bg-red-50 flex items-center justify-between transition-colors";
                 iconWrap.className = "w-10 h-10 rounded-xl bg-red-500 text-white flex items-center justify-center";
                 statusEl.className = "text-sm font-bold text-red-800";
                 statusEl.textContent = `สินค้าขาด ${Math.abs(diff)} ชิ้น`;
                 numEl.className = "text-2xl font-mono font-extrabold text-red-600";
                 numEl.textContent = `${diff}`;
             } else {
-                // เกิน (สีส้ม)
-                box.className = "rounded-2xl p-3.5 border-2 border-amber-300 bg-amber-50 flex items-center justify-between transition-colors duration-200";
+                box.className = "rounded-2xl p-3.5 border-2 border-amber-300 bg-amber-50 flex items-center justify-between transition-colors";
                 iconWrap.className = "w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center";
                 statusEl.className = "text-sm font-bold text-amber-900";
                 statusEl.textContent = `สินค้าเกิน +${diff} ชิ้น`;
                 numEl.className = "text-2xl font-mono font-extrabold text-amber-600";
                 numEl.textContent = `+${diff}`;
             }
-
             return { counted, card, diff };
-        }
+        };
 
-        // เพิ่มข้อความลัดในหมายเหตุ
-        function appendNote(text) {
-            const noteInput = document.getElementById('note-input');
+        window.appendNote = function (text) {
+            const noteInput = document.getElementById("note-input");
             const current = noteInput.value.trim();
             if (!current) {
                 noteInput.value = text;
             } else if (!current.includes(text)) {
                 noteInput.value = `${current}, ${text}`;
             }
-        }
+        };
 
-        function clearPartInput() {
-            const input = document.getElementById('part-input');
-            input.value = '';
-            document.getElementById('clear-part-btn').classList.add('hidden');
+        window.clearPartInput = function () {
+            const input = document.getElementById("part-input");
+            input.value = "";
+            document.getElementById("clear-part-btn").classList.add("hidden");
             input.focus();
-        }
+        };
 
-        // บันทึกข้อมูลการตรวจนับ
-        function saveStockRecord() {
-            const staffVal = document.getElementById('staff-select').value;
-            const partNo = document.getElementById('part-input').value.trim().toUpperCase();
-            const countedRaw = document.getElementById('counted-qty').value;
-            const cardRaw = document.getElementById('card-qty').value;
-            const note = document.getElementById('note-input').value.trim();
+        // ==========================================
+        // CRUD: SAVE / EDIT / DELETE / RESET
+        // ==========================================
+        window.saveStockRecord = async function () {
+            if (isSaving) return;
 
-            // Validation
+            const staffVal = document.getElementById("staff-select").value;
+            const partNo = document.getElementById("part-input").value.trim().toUpperCase();
+            const countedRaw = document.getElementById("counted-qty").value;
+            const cardRaw = document.getElementById("card-qty").value;
+            const note = document.getElementById("note-input").value.trim();
+
             if (!selectedRow) {
-                showToast("กรุณาเลือก 'แถวที่นับ' ก่อนบันทึก", "error");
+                window.showToast("กรุณาเลือก 'แถวที่นับ' ก่อนบันทึก", "error");
                 return;
             }
             if (!partNo) {
-                showToast("กรุณากรอก 'เลข Part สินค้า'", "error");
-                document.getElementById('part-input').focus();
+                window.showToast("กรุณากรอก 'เลข Part สินค้า'", "error");
+                document.getElementById("part-input").focus();
                 return;
             }
-            if (countedRaw === '' || cardRaw === '') {
-                showToast("กรุณากรอกจำนวนที่นับได้และจำนวนในการ์ด", "error");
+            if (countedRaw === "" || cardRaw === "") {
+                window.showToast("กรุณากรอกจำนวนที่นับได้และจำนวนในการ์ด", "error");
                 return;
             }
 
             const countedQty = parseInt(countedRaw, 10) || 0;
             const cardQty = parseInt(cardRaw, 10) || 0;
-            const diff = countedQty - cardQty;
-
-            let staffName = "ไม่ระบุผู้รับผิดชอบ";
-            let staffId = "ALL";
-            if (staffVal !== "ALL") {
-                const found = STAFF_DATA.find(s => s.id == staffVal);
-                if (found) {
-                    staffName = found.name;
-                    staffId = found.id;
-                }
-            }
+            const variance = countedQty - cardQty;
+            const counterName = staffVal === "ALL" ? "ไม่ระบุชื่อ" : staffVal;
 
             const now = new Date();
-            const timestamp = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            const fullDateTime = now.toLocaleDateString('th-TH') + ' ' + timestamp;
+            const timeOnly = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+            const createdAtStr = now.toLocaleDateString("th-TH") + " " + timeOnly;
+            const deviceLabel = getDeviceLabel();
 
-            if (editingId) {
-                // อัปเดตรายการเดิม
-                const index = records.findIndex(r => r.id === editingId);
-                if (index !== -1) {
-                    records[index] = {
-                        ...records[index],
-                        staffId,
-                        staffName,
+            const saveBtn = document.getElementById("save-btn");
+            const saveBtnText = document.getElementById("save-btn-text");
+            const prevLabel = saveBtnText.textContent;
+
+            isSaving = true;
+            saveBtn.disabled = true;
+            saveBtn.classList.add("opacity-75");
+            saveBtnText.textContent = "กำลังบันทึก...";
+
+            try {
+                if (editingId) {
+                    const targetId = editingId;
+                    if (isOnlineMode && db) {
+                        await updateDoc(getStockDocRef(targetId), {
+                            row: selectedRow,
+                            partNo,
+                            countedQty,
+                            cardQty,
+                            variance,
+                            note,
+                            counterName,
+                            deviceLabel,
+                            updatedAtStr: createdAtStr,
+                            updatedAt: serverTimestamp()
+                        });
+                    } else {
+                        const idx = records.findIndex((r) => r.id === targetId);
+                        if (idx !== -1) {
+                            records[idx] = {
+                                ...records[idx],
+                                row: selectedRow,
+                                partNo,
+                                countedQty,
+                                cardQty,
+                                variance,
+                                note,
+                                counterName,
+                                deviceLabel,
+                                updatedAtStr: createdAtStr
+                            };
+                        }
+                        persistLocalRecords();
+                    }
+                    window.showToast(`อัปเดต ${partNo} เรียบร้อยแล้ว`, "success");
+                    window.cancelEdit(false);
+                } else {
+                    const payload = {
                         row: selectedRow,
                         partNo,
                         countedQty,
                         cardQty,
-                        diff,
+                        variance,
                         note,
-                        updatedAt: fullDateTime
+                        counterName,
+                        deviceLabel,
+                        timeOnly,
+                        createdAtStr,
+                        createdAtMs: Date.now()
                     };
+
+                    if (isOnlineMode && db) {
+                        await addDoc(getStockCollectionRef(), {
+                            ...payload,
+                            createdAt: serverTimestamp()
+                        });
+                    } else {
+                        records.unshift({
+                            id: Date.now().toString() + "_" + Math.random().toString(36).slice(2, 6),
+                            ...payload
+                        });
+                        persistLocalRecords();
+                    }
+                    window.showToast(`บันทึก ${partNo} (แถว ${selectedRow}) สำเร็จ!`, "success");
                 }
-                showToast(`แก้ไข ${partNo} เรียบร้อยแล้ว`, "success");
-                cancelEdit(false); // Reset edit state without clearing row
-            } else {
-                // เพิ่มรายการใหม่ไว้บนสุด
-                const newRecord = {
-                    id: Date.now().toString(),
-                    staffId,
-                    staffName,
-                    row: selectedRow,
-                    partNo,
-                    countedQty,
-                    cardQty,
-                    diff,
-                    note,
-                    createdAt: fullDateTime,
-                    timeOnly: timestamp
-                };
-                records.unshift(newRecord);
-                showToast(`บันทึก ${partNo} (แถว ${selectedRow}) สำเร็จ!`, "success");
+
+                // รีเซ็ตช่องสินค้า จำนวน และหมายเหตุ (คงค่าผู้ตรวจนับและแถวเดิมไว้)
+                document.getElementById("part-input").value = "";
+                document.getElementById("clear-part-btn").classList.add("hidden");
+                document.getElementById("counted-qty").value = "";
+                document.getElementById("card-qty").value = "";
+                document.getElementById("note-input").value = "";
+                window.calculateVariance();
+                document.getElementById("part-input").focus();
+            } catch (err) {
+                console.error("Save error:", err);
+                window.showToast("บันทึกไม่สำเร็จ: " + (err.code || err.message || "เกิดข้อผิดพลาด"), "error");
+            } finally {
+                isSaving = false;
+                saveBtn.disabled = false;
+                saveBtn.classList.remove("opacity-75");
+                saveBtnText.textContent = editingId ? "อัปเดตข้อมูลที่แก้ไข" : "บันทึกรายการ";
+                if (!editingId && prevLabel === "กำลังบันทึก...") {
+                    saveBtnText.textContent = "บันทึกรายการ";
+                }
             }
+        };
 
-            persistRecords();
+        window.editRecord = function (id) {
+            const item = records.find((r) => r.id === id);
+            if (!item) return;
 
-            // รีเซ็ตเฉพาะช่องสินค้า จำนวน และหมายเหตุ (คงค่า "ผู้รับผิดชอบ" และ "แถวที่นับ" เดิมไว้เพื่อนับต่อเนื่อง)
-            document.getElementById('part-input').value = '';
-            document.getElementById('clear-part-btn').classList.add('hidden');
-            document.getElementById('counted-qty').value = '';
-            document.getElementById('card-qty').value = '';
-            document.getElementById('note-input').value = '';
-            calculateVariance();
+            editingId = id;
+            document.getElementById("edit-banner").classList.remove("hidden");
+            document.getElementById("edit-part-label").textContent = `${item.partNo} (${item.row})`;
+            document.getElementById("save-btn-text").textContent = "อัปเดตข้อมูลที่แก้ไข";
 
-            // โฟกัสกลับไปที่ช่อง Part เพื่อเตรียมรับชิ้นถัดไป
-            document.getElementById('part-input').focus();
-        }
+            const staffSelect = document.getElementById("staff-select");
+            if (STAFF_DATA.some((s) => s.name === item.counterName)) {
+                staffSelect.value = item.counterName;
+            } else {
+                staffSelect.value = "ALL";
+            }
+            window.selectRow(item.row);
+            document.getElementById("part-input").value = item.partNo;
+            document.getElementById("clear-part-btn").classList.remove("hidden");
+            document.getElementById("counted-qty").value = item.countedQty;
+            document.getElementById("card-qty").value = item.cardQty;
+            document.getElementById("note-input").value = item.note || "";
+            window.calculateVariance();
 
-        // อัปเดตตัวเลข Dashboard ด้านบน
+            window.switchTab("record");
+        };
+
+        window.cancelEdit = function (clearFields = true) {
+            editingId = null;
+            document.getElementById("edit-banner").classList.add("hidden");
+            document.getElementById("save-btn-text").textContent = "บันทึกรายการ";
+            if (clearFields) {
+                document.getElementById("part-input").value = "";
+                document.getElementById("clear-part-btn").classList.add("hidden");
+                document.getElementById("counted-qty").value = "";
+                document.getElementById("card-qty").value = "";
+                document.getElementById("note-input").value = "";
+                window.calculateVariance();
+            }
+        };
+
+        window.confirmDeleteRecord = function (id) {
+            const item = records.find((r) => r.id === id);
+            if (!item) return;
+
+            window.openConfirmModal(
+                "ลบรายการตรวจนับ?",
+                `คุณต้องการลบข้อมูล Part "${item.partNo}" (แถว ${item.row}) ใช่หรือไม่?`,
+                async () => {
+                    try {
+                        if (isOnlineMode && db) {
+                            await deleteDoc(getStockDocRef(id));
+                        } else {
+                            records = records.filter((r) => r.id !== id);
+                            persistLocalRecords();
+                        }
+                        if (editingId === id) window.cancelEdit(true);
+                        window.showToast(`ลบรายการ ${item.partNo} แล้ว`, "success");
+                    } catch (err) {
+                        console.error("Delete error:", err);
+                        window.showToast("ลบรายการไม่สำเร็จ", "error");
+                    }
+                }
+            );
+        };
+
+        window.openConfirmResetModal = function () {
+            if (records.length === 0) {
+                window.showToast("ยังไม่มีข้อมูลสำหรับล้าง", "info");
+                return;
+            }
+            const scopeNote = isOnlineMode
+                ? "ข้อมูลทั้งหมดบน Firebase (ทุกเครื่องที่ซิงค์อยู่) จะถูกลบออกทั้งหมด"
+                : "ข้อมูลทั้งหมดในเครื่องนี้จะถูกลบออกทั้งหมด";
+
+            window.openConfirmModal(
+                "ล้างข้อมูลทั้งหมด?",
+                `คุณกำลังจะลบรายการทั้งหมด ${records.length} รายการ (${scopeNote}) ไม่สามารถย้อนกลับได้`,
+                async () => {
+                    try {
+                        if (isOnlineMode && db) {
+                            const snap = await getDocs(getStockCollectionRef());
+                            const docs = snap.docs;
+                            // Firestore batch limit = 500
+                            for (let i = 0; i < docs.length; i += 450) {
+                                const batch = writeBatch(db);
+                                docs.slice(i, i + 450).forEach((d) => batch.delete(d.ref));
+                                await batch.commit();
+                            }
+                        } else {
+                            records = [];
+                            persistLocalRecords();
+                        }
+                        if (editingId) window.cancelEdit(true);
+                        window.showToast("ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว", "success");
+                    } catch (err) {
+                        console.error("Reset error:", err);
+                        window.showToast("ล้างข้อมูลไม่สำเร็จ", "error");
+                    }
+                }
+            );
+        };
+
+        window.openConfirmModal = function (title, message, onConfirm) {
+            document.getElementById("confirm-title").textContent = title;
+            document.getElementById("confirm-message").textContent = message;
+            const actionBtn = document.getElementById("confirm-action-btn");
+            actionBtn.onclick = async () => {
+                window.closeConfirmModal();
+                await onConfirm();
+            };
+            document.getElementById("confirm-modal").classList.remove("hidden");
+        };
+
+        window.closeConfirmModal = function () {
+            document.getElementById("confirm-modal").classList.add("hidden");
+        };
+
+        // ==========================================
+        // DASHBOARD, TABS, HISTORY & STAFF VIEWS
+        // ==========================================
         function updateDashboard() {
             const total = records.length;
-            const match = records.filter(r => r.diff === 0).length;
-            const diffCount = total - match;
+            const match = records.filter((r) => r.variance === 0).length;
+            const shortCnt = records.filter((r) => r.variance < 0).length;
+            const overCnt = records.filter((r) => r.variance > 0).length;
 
-            document.getElementById('dash-total').textContent = total;
-            document.getElementById('dash-match').textContent = match;
-            document.getElementById('dash-diff').textContent = diffCount;
+            document.getElementById("dash-total").textContent = total;
+            document.getElementById("dash-match").textContent = match;
+            document.getElementById("dash-short").textContent = shortCnt;
+            document.getElementById("dash-over").textContent = overCnt;
 
-            const badge = document.getElementById('nav-badge');
+            document.getElementById("hist-sum-all").textContent = total;
+            document.getElementById("hist-sum-match").textContent = match;
+            document.getElementById("hist-sum-short").textContent = shortCnt;
+            document.getElementById("hist-sum-over").textContent = overCnt;
+
+            const badge = document.getElementById("nav-badge");
             if (total > 0) {
                 badge.textContent = total;
-                badge.classList.remove('hidden');
+                badge.classList.remove("hidden");
             } else {
-                badge.classList.add('hidden');
+                badge.classList.add("hidden");
             }
         }
 
-        // สลับแท็บ Bottom Navigation
-        function switchTab(tabName) {
-            const tabs = ['record', 'history', 'staff'];
-            tabs.forEach(t => {
+        function updateAllViews() {
+            updateDashboard();
+            window.renderHistoryList();
+            renderStaffDirectory();
+        }
+
+        window.switchTab = function (tabName) {
+            const tabs = ["record", "history", "staff"];
+            tabs.forEach((t) => {
                 const section = document.getElementById(`tab-${t}`);
                 const navBtn = document.getElementById(`nav-${t}`);
-                const pill = navBtn.querySelector('.nav-pill');
+                const pill = navBtn.querySelector(".nav-pill");
 
                 if (t === tabName) {
-                    section.classList.remove('hidden');
-                    navBtn.classList.remove('text-slate-500', 'font-medium');
-                    navBtn.classList.add('text-android-primary', 'font-bold');
-                    pill.classList.add('bg-blue-100');
+                    section.classList.remove("hidden");
+                    navBtn.classList.remove("text-slate-500", "font-medium");
+                    navBtn.classList.add("text-android-primary", "font-bold");
+                    pill.classList.add("bg-blue-100");
                 } else {
-                    section.classList.add('hidden');
-                    navBtn.classList.add('text-slate-500', 'font-medium');
-                    navBtn.classList.remove('text-android-primary', 'font-bold');
-                    pill.classList.remove('bg-blue-100');
+                    section.classList.add("hidden");
+                    navBtn.classList.add("text-slate-500", "font-medium");
+                    navBtn.classList.remove("text-android-primary", "font-bold");
+                    pill.classList.remove("bg-blue-100");
                 }
             });
 
-            if (tabName === 'history') renderHistoryList();
-            if (tabName === 'staff') renderStaffDirectory();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
+            if (tabName === "history") window.renderHistoryList();
+            if (tabName === "staff") renderStaffDirectory();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        };
 
-        // ตั้งค่าตัวกรองในแท็บรายการที่บันทึก
-        function setFilterMode(mode) {
+        window.setFilterMode = function (mode) {
             currentFilter = mode;
-            ['ALL', 'DIFF', 'MATCH'].forEach(m => {
+            ["ALL", "MATCH", "SHORT", "OVER"].forEach((m) => {
                 const btn = document.getElementById(`filter-${m.toLowerCase()}`);
+                if (!btn) return;
                 if (m === mode) {
-                    btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-android-primary text-white transition";
+                    btn.className = "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-android-primary text-white transition";
                 } else {
-                    btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 transition";
+                    btn.className = "px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 transition";
                 }
             });
-            renderHistoryList();
-        }
+            window.renderHistoryList();
+        };
 
-        // แสดงรายการที่บันทึกทั้งหมด
-        function renderHistoryList() {
-            const container = document.getElementById('history-list');
-            const query = document.getElementById('search-input').value.trim().toLowerCase();
+        window.renderHistoryList = function () {
+            const container = document.getElementById("history-list");
+            const query = (document.getElementById("search-input").value || "").trim().toLowerCase();
+            const filterRow = document.getElementById("filter-row-select").value;
+            const filterStaff = document.getElementById("filter-staff-select").value;
 
-            const filtered = records.filter(item => {
-                const matchesSearch = 
-                    item.partNo.toLowerCase().includes(query) ||
-                    item.row.toLowerCase().includes(query) ||
-                    item.staffName.toLowerCase().includes(query) ||
-                    (item.note && item.note.toLowerCase().includes(query));
+            const filtered = records.filter((item) => {
+                if (filterRow !== "ALL" && item.row !== filterRow) return false;
+                if (filterStaff !== "ALL" && item.counterName !== filterStaff) return false;
 
-                if (!matchesSearch) return false;
-                if (currentFilter === 'DIFF') return item.diff !== 0;
-                if (currentFilter === 'MATCH') return item.diff === 0;
+                if (currentFilter === "MATCH" && item.variance !== 0) return false;
+                if (currentFilter === "SHORT" && item.variance >= 0) return false;
+                if (currentFilter === "OVER" && item.variance <= 0) return false;
+
+                if (query) {
+                    const haystack = `${item.partNo} ${item.row} ${item.counterName} ${item.note}`.toLowerCase();
+                    if (!haystack.includes(query)) return false;
+                }
                 return true;
             });
 
-            document.getElementById('history-count-label').textContent = `${filtered.length} รายการ`;
+            document.getElementById("history-count-label").textContent = `${filtered.length} รายการ`;
 
             if (filtered.length === 0) {
                 container.innerHTML = `
@@ -1097,195 +1636,117 @@
                         <div class="w-14 h-14 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-3">
                             <i data-lucide="package-open" class="w-7 h-7"></i>
                         </div>
-                        <p class="text-slate-600 font-bold text-sm">ไม่พบรายการที่ตรวจนับ</p>
+                        <p class="text-slate-600 font-bold text-sm">ไม่พบรายการตรวจนับ</p>
                         <p class="text-slate-400 text-xs mt-1">เริ่มต้นบันทึกนับสต็อกได้ที่แท็บแรก</p>
                     </div>
                 `;
-                lucide.createIcons();
+                refreshIcons();
                 return;
             }
 
-            container.innerHTML = filtered.map((item, idx) => {
-                let statusBadge = '';
-                let cardBorder = 'border-slate-200/80';
+            container.innerHTML = filtered.map((item) => {
+                let badgeHtml = "";
+                let borderCls = "border-slate-200/80";
 
-                if (item.diff === 0) {
-                    statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">ตรงกัน (0)</span>`;
-                } else if (item.diff < 0) {
-                    statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">ขาด ${item.diff}</span>`;
-                    cardBorder = 'border-red-200';
+                if (item.variance === 0) {
+                    badgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">ตรง (0)</span>`;
+                } else if (item.variance < 0) {
+                    badgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">ขาด ${item.variance}</span>`;
+                    borderCls = "border-red-200";
                 } else {
-                    statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">เกิน +${item.diff}</span>`;
-                    cardBorder = 'border-amber-200';
+                    badgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">เกิน +${item.variance}</span>`;
+                    borderCls = "border-amber-200";
                 }
 
+                const safeId = escapeHtml(item.id);
+                const safeRow = escapeHtml(item.row);
+                const safePart = escapeHtml(item.partNo);
+                const safeNote = escapeHtml(item.note);
+                const safeCounter = escapeHtml(item.counterName);
+                const safeTime = escapeHtml(item.timeOnly || item.createdAtStr || "");
+                const safeDevice = escapeHtml(item.deviceLabel || "Web");
+                const rowBadgeText = item.row === "ตรวจกับ Audit" ? safeRow : `แถว ${safeRow}`;
+
                 return `
-                    <div class="bg-white rounded-2xl p-3.5 shadow-xs border ${cardBorder} space-y-2.5">
+                    <div class="bg-white rounded-2xl p-3.5 shadow-sm border ${borderCls} space-y-2">
                         <div class="flex items-start justify-between gap-2">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="bg-android-primary text-white text-xs font-extrabold px-2.5 py-1 rounded-lg">แถว ${item.row}</span>
-                                <span class="font-mono font-extrabold text-base text-slate-900">${item.partNo}</span>
+                                <span class="bg-android-primary text-white text-xs font-extrabold px-2 py-0.5 rounded-lg">${rowBadgeText}</span>
+                                <span class="font-mono font-extrabold text-base text-slate-900">${safePart}</span>
                             </div>
-                            ${statusBadge}
+                            ${badgeHtml}
                         </div>
 
                         <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-xl p-2 text-center border border-slate-100">
                             <div>
-                                <div class="text-[11px] text-slate-500">นับได้จริง</div>
+                                <div class="text-[10px] text-slate-500">นับได้</div>
                                 <div class="font-mono font-extrabold text-base text-blue-700">${item.countedQty}</div>
                             </div>
                             <div class="border-x border-slate-200">
-                                <div class="text-[11px] text-slate-500">ในการ์ด</div>
+                                <div class="text-[10px] text-slate-500">ในการ์ด</div>
                                 <div class="font-mono font-bold text-base text-slate-700">${item.cardQty}</div>
                             </div>
                             <div>
-                                <div class="text-[11px] text-slate-500">ผลต่าง</div>
-                                <div class="font-mono font-extrabold text-base ${item.diff === 0 ? 'text-emerald-600' : item.diff < 0 ? 'text-red-600' : 'text-amber-600'}">
-                                    ${item.diff > 0 ? '+' + item.diff : item.diff}
+                                <div class="text-[10px] text-slate-500">ผลต่าง</div>
+                                <div class="font-mono font-extrabold text-base ${item.variance === 0 ? "text-emerald-600" : item.variance < 0 ? "text-red-600" : "text-amber-600"}">
+                                    ${item.variance > 0 ? "+" + item.variance : item.variance}
                                 </div>
                             </div>
                         </div>
 
-                        ${item.note ? `
-                            <div class="text-xs bg-amber-50/70 text-slate-700 px-2.5 py-1.5 rounded-lg border border-amber-100 flex items-center gap-1.5">
-                                <i data-lucide="message-square" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
-                                <span>${item.note}</span>
-                            </div>
-                        ` : ''}
+                        ${item.note ? `<div class="text-xs bg-amber-50 text-slate-700 px-2.5 py-1.5 rounded-lg border border-amber-100 flex items-center gap-1.5"><i data-lucide="message-square" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i><span>${safeNote}</span></div>` : ""}
 
-                        <div class="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px] text-slate-500">
+                        <div class="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[11px] text-slate-500">
                             <div class="truncate max-w-[60%]">
-                                <span class="font-semibold text-slate-600">${item.staffName}</span> • ${item.timeOnly || item.createdAt}
+                                <span class="font-bold text-slate-700">${safeCounter}</span> • ${safeTime} (${safeDevice})
                             </div>
                             <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="editRecord('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-android-primary font-bold hover:bg-blue-100 flex items-center gap-1">
-                                    <i data-lucide="edit-2" class="w-3.5 h-3.5"></i> แก้ไข
+                                <button type="button" onclick="editRecord('${safeId}')" class="px-2 py-1 rounded-lg bg-blue-50 text-android-primary font-bold flex items-center gap-1">
+                                    <i data-lucide="edit-2" class="w-3 h-3"></i> แก้ไข
                                 </button>
-                                <button type="button" onclick="confirmDeleteRecord('${item.id}', '${item.partNo}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 font-bold hover:bg-red-100 flex items-center gap-1">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> ลบ
+                                <button type="button" onclick="confirmDeleteRecord('${safeId}')" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold flex items-center gap-1">
+                                    <i data-lucide="trash-2" class="w-3 h-3"></i> ลบ
                                 </button>
                             </div>
                         </div>
                     </div>
                 `;
-            }).join('');
+            }).join("");
 
-            lucide.createIcons();
-        }
+            refreshIcons();
+        };
 
-        // แก้ไขรายการที่บันทึกไว้
-        function editRecord(id) {
-            const item = records.find(r => r.id === id);
-            if (!item) return;
-
-            editingId = id;
-            document.getElementById('edit-banner').classList.remove('hidden');
-            document.getElementById('edit-part-label').textContent = `${item.partNo} (แถว ${item.row})`;
-            document.getElementById('save-btn-text').textContent = "อัปเดตข้อมูลที่แก้ไข";
-
-            document.getElementById('staff-select').value = item.staffId || "ALL";
-            selectRow(item.row);
-            document.getElementById('part-input').value = item.partNo;
-            document.getElementById('clear-part-btn').classList.remove('hidden');
-            document.getElementById('counted-qty').value = item.countedQty;
-            document.getElementById('card-qty').value = item.cardQty;
-            document.getElementById('note-input').value = item.note || "";
-            calculateVariance();
-
-            switchTab('record');
-        }
-
-        function cancelEdit(clearFields = true) {
-            editingId = null;
-            document.getElementById('edit-banner').classList.add('hidden');
-            document.getElementById('save-btn-text').textContent = "บันทึกข้อมูลตรวจนับ";
-            if (clearFields) {
-                document.getElementById('part-input').value = '';
-                document.getElementById('clear-part-btn').classList.add('hidden');
-                document.getElementById('counted-qty').value = '';
-                document.getElementById('card-qty').value = '';
-                document.getElementById('note-input').value = '';
-                calculateVariance();
-            }
-        }
-
-        // ยืนยันการลบทีละรายการ
-        function confirmDeleteRecord(id, partNo) {
-            openConfirmModal(
-                "ลบรายการตรวจนับ?",
-                `คุณต้องการลบข้อมูล Part "${partNo}" ออกจากรายการใช่หรือไม่?`,
-                () => {
-                    records = records.filter(r => r.id !== id);
-                    persistRecords();
-                    showToast(`ลบรายการ ${partNo} แล้ว`, "success");
-                }
-            );
-        }
-
-        // ยืนยันการล้างข้อมูลทั้งหมด
-        function openConfirmResetModal() {
-            if (records.length === 0) {
-                showToast("ยังไม่มีข้อมูลสำหรับล้าง", "info");
-                return;
-            }
-            openConfirmModal(
-                "ล้างข้อมูลทั้งหมด?",
-                `คุณกำลังจะลบข้อมูลที่บันทึกไว้ทั้งหมด ${records.length} รายการ การดำเนินการนี้ไม่สามารถย้อนกลับได้`,
-                () => {
-                    records = [];
-                    persistRecords();
-                    showToast("ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว", "success");
-                }
-            );
-        }
-
-        // จัดการ Custom Modal
-        function openConfirmModal(title, message, onConfirm) {
-            document.getElementById('confirm-title').textContent = title;
-            document.getElementById('confirm-message').textContent = message;
-            const actionBtn = document.getElementById('confirm-action-btn');
-            actionBtn.onclick = () => {
-                onConfirm();
-                closeConfirmModal();
-            };
-            document.getElementById('confirm-modal').classList.remove('hidden');
-        }
-
-        function closeConfirmModal() {
-            document.getElementById('confirm-modal').classList.add('hidden');
-        }
-
-        // แสดงรายชื่อผู้รับผิดชอบ 19 คนในแท็บ 3
         function renderStaffDirectory() {
-            const container = document.getElementById('staff-list-container');
-            container.innerHTML = STAFF_DATA.map(staff => {
-                // นับจำนวนรายการที่บันทึกภายใต้ชื่อนี้
-                const count = records.filter(r => r.staffId == staff.id).length;
+            const container = document.getElementById("staff-list-container");
+            if (!container) return;
 
-                let specialTag = '';
+            container.innerHTML = STAFF_DATA.map((staff) => {
+                const count = records.filter((r) => r.counterName === staff.name).length;
+
+                let specialTag = "";
                 if (staff.isSpecialDate) {
-                    specialTag = `<span class="inline-flex items-center gap-1 text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md mt-1"><i data-lucide="calendar" class="w-3 h-3"></i> ${staff.note}</span>`;
+                    specialTag = `<span class="inline-flex items-center gap-1 text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md mt-1"><i data-lucide="calendar" class="w-3 h-3"></i> ${escapeHtml(staff.note)}</span>`;
                 } else if (staff.isAudit) {
-                    specialTag = `<span class="inline-flex items-center gap-1 text-[11px] font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded-md mt-1"><i data-lucide="shield-check" class="w-3 h-3"></i> ${staff.note}</span>`;
+                    specialTag = `<span class="inline-flex items-center gap-1 text-[11px] font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded-md mt-1"><i data-lucide="shield-check" class="w-3 h-3"></i> ${escapeHtml(staff.note)}</span>`;
                 }
 
                 return `
-                    <div onclick="selectStaffAndStart(${staff.id})" class="btn-android bg-white rounded-2xl p-3.5 shadow-xs border border-slate-200/80 hover:border-android-primary cursor-pointer flex items-center justify-between gap-3">
+                    <div onclick="selectStaffAndStart(${staff.id})" class="btn-android bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 hover:border-android-primary cursor-pointer flex items-center justify-between gap-3">
                         <div class="flex items-start gap-3">
                             <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 font-mono font-extrabold text-sm flex items-center justify-center shrink-0 mt-0.5">
                                 ${staff.id}
                             </div>
                             <div>
-                                <div class="font-bold text-slate-900 text-sm sm:text-base">${staff.name}</div>
+                                <div class="font-bold text-slate-900 text-sm sm:text-base">${escapeHtml(staff.name)}</div>
                                 <div class="flex flex-wrap gap-1 mt-1">
-                                    ${staff.rows.map(r => `<span class="text-xs font-bold bg-blue-50 text-android-primary border border-blue-200 px-2 py-0.5 rounded-md">${r}</span>`).join('')}
+                                    ${staff.rows.map((r) => `<span class="text-xs font-bold bg-blue-50 text-android-primary border border-blue-200 px-2 py-0.5 rounded-md">${escapeHtml(r)}</span>`).join("")}
                                 </div>
                                 ${specialTag}
                             </div>
                         </div>
 
                         <div class="flex flex-col items-end shrink-0 gap-1">
-                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${count > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${count > 0 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-500"}">
                                 นับแล้ว ${count}
                             </span>
                             <span class="text-xs text-android-primary font-bold flex items-center">
@@ -1294,34 +1755,39 @@
                         </div>
                     </div>
                 `;
-            }).join('');
-            lucide.createIcons();
+            }).join("");
+
+            refreshIcons();
         }
 
-        // กดเลือกรายชื่อจากแท็บ 3 เพื่อกระโดดไปหน้าฟอร์มทันที
-        function selectStaffAndStart(staffId) {
-            const staff = STAFF_DATA.find(s => s.id === staffId);
+        window.selectStaffAndStart = function (staffId) {
+            const staff = STAFF_DATA.find((s) => s.id === staffId);
             if (!staff) return;
 
-            document.getElementById('staff-select').value = staff.id;
-            selectedRow = staff.rows[0]; // เลือกแถวแรกของคนนั้นเป็นค่าเริ่มต้น
-            handleStaffChange();
-            selectRow(staff.rows[0]);
-            switchTab('record');
-            showToast(`เลือก ${staff.name} (แถว ${staff.rows[0]})`, "success");
-        }
+            document.getElementById("staff-select").value = staff.name;
+            try {
+                localStorage.setItem(LOCAL_LAST_STAFF_KEY, staff.name);
+            } catch (e) {}
 
-        // ส่งออกไฟล์ CSV (รองรับ Excel ภาษาไทยด้วย UTF-8 BOM)
-        function exportToCSV() {
+            window.selectRow(staff.rows[0]);
+            window.switchTab("record");
+            window.showToast(`เลือก ${staff.name} (${staff.rows[0]})`, "success");
+        };
+
+        // ==========================================
+        // EXPORT CSV & COPY FOR LINE
+        // ==========================================
+        window.exportToCSV = function () {
             if (records.length === 0) {
-                showToast("ยังไม่มีข้อมูลสำหรับส่งออก", "error");
+                window.showToast("ยังไม่มีข้อมูลสำหรับส่งออก", "error");
                 return;
             }
 
             const headers = [
                 "ลำดับ",
                 "เวลาที่บันทึก",
-                "ผู้รับผิดชอบ",
+                "ผู้ตรวจนับ",
+                "อุปกรณ์",
                 "แถวที่นับ",
                 "เลข Part สินค้า",
                 "จำนวนที่นับได้",
@@ -1331,173 +1797,465 @@
                 "หมายเหตุ"
             ];
 
-            // เรียงจากเก่าไปใหม่ตามลำดับการนับจริง
             const ordered = [...records].reverse();
-
-            const rows = ordered.map((item, index) => {
-                const status = item.diff === 0 ? "ตรงกัน" : (item.diff < 0 ? "ขาด" : "เกิน");
+            const rows = ordered.map((item, idx) => {
+                const status = item.variance === 0 ? "ตรงกัน" : (item.variance < 0 ? "ขาด" : "เกิน");
                 return [
-                    index + 1,
-                    `"${item.createdAt}"`,
-                    `"${item.staffName.replace(/"/g, '""')}"`,
-                    `"${item.row}"`,
-                    `"${item.partNo.replace(/"/g, '""')}"`,
+                    idx + 1,
+                    `"${(item.createdAtStr || item.timeOnly || "").replace(/"/g, '""')}"`,
+                    `"${(item.counterName || "").replace(/"/g, '""')}"`,
+                    `"${(item.deviceLabel || "").replace(/"/g, '""')}"`,
+                    `"${(item.row || "").replace(/"/g, '""')}"`,
+                    `"${(item.partNo || "").replace(/"/g, '""')}"`,
                     item.countedQty,
                     item.cardQty,
-                    item.diff,
+                    item.variance,
                     `"${status}"`,
                     `"${(item.note || "").replace(/"/g, '""')}"`
                 ].join(",");
             });
 
-            // ใส่ \uFEFF (UTF-8 BOM) เพื่อให้ Microsoft Excel เปิดภาษาไทยไม่เพี้ยน
             const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
             const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
             const url = URL.createObjectURL(blob);
 
             const link = document.createElement("a");
             const dateStr = new Date().toISOString().slice(0, 10);
-            link.setAttribute("href", url);
-            link.setAttribute("download", `Stock_Check_25Dec2569_${dateStr}.csv`);
+            link.href = url;
+            link.download = `Stock_Check_25Dec2569_${dateStr}.csv`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
 
-            showToast("ดาวน์โหลดไฟล์ Excel (.csv) สำเร็จ!", "success");
+            window.showToast("ดาวน์โหลดไฟล์ Excel (.csv) สำเร็จ!", "success");
+        };
+
+        function copyTextToClipboard(text, successMsg) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    window.showToast(successMsg, "success");
+                }).catch(() => fallbackCopyText(text, successMsg));
+            } else {
+                fallbackCopyText(text, successMsg);
+            }
         }
 
-        // คัดลอกสรุปส่ง LINE (ใช้ document.execCommand('copy') เพื่อรองรับ WebView/iFrame)
-        function copySummaryForLine() {
+        function fallbackCopyText(text, successMsg) {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.left = "-9999px";
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand("copy");
+                window.showToast(successMsg, "success");
+            } catch (e) {
+                window.showToast("ไม่สามารถคัดลอกข้อความได้", "error");
+            }
+            document.body.removeChild(ta);
+        }
+
+        window.copySummaryForLine = function () {
             if (records.length === 0) {
-                showToast("ยังไม่มีข้อมูลสำหรับคัดลอก", "error");
+                window.showToast("ยังไม่มีข้อมูลสำหรับคัดลอก", "error");
                 return;
             }
 
             const total = records.length;
-            const match = records.filter(r => r.diff === 0).length;
-            const diffItems = records.filter(r => r.diff !== 0);
+            const match = records.filter((r) => r.variance === 0).length;
+            const shortItems = records.filter((r) => r.variance < 0);
+            const overItems = records.filter((r) => r.variance > 0);
+            const diffItems = records.filter((r) => r.variance !== 0);
 
             let text = `📦 รายงานตรวจนับสต็อก (25 ธ.ค. 2569)\n`;
             text += `✅ นับแล้วทั้งหมด: ${total} รายการ\n`;
-            text += `🟢 ยอดตรงกัน: ${match} รายการ\n`;
-            text += `⚠️ ยอดไม่ตรง: ${diffItems.length} รายการ\n`;
+            text += `🟢 ยอดตรง: ${match} | 🔴 ขาด: ${shortItems.length} | 🟠 เกิน: ${overItems.length}\n`;
 
             if (diffItems.length > 0) {
-                text += `\n--- รายการที่ยอดไม่ตรง ---\n`;
+                text += `\n--- รายการที่ยอดไม่ตรง (${diffItems.length}) ---\n`;
                 diffItems.forEach((item, i) => {
-                    const diffSign = item.diff > 0 ? `+${item.diff}` : item.diff;
-                    text += `${i + 1}. [แถว ${item.row}] ${item.partNo} | นับได้: ${item.countedQty} / การ์ด: ${item.cardQty} (ผลต่าง: ${diffSign})`;
-                    if (item.note) text += ` (${item.note})`;
+                    const diffSign = item.variance > 0 ? `+${item.variance}` : item.variance;
+                    text += `${i + 1}. [${item.row}] ${item.partNo} | นับ: ${item.countedQty} / การ์ด: ${item.cardQty} (${diffSign})`;
+                    if (item.note) text += ` • ${item.note}`;
                     text += `\n`;
                 });
             }
 
-            // Fallback Clipboard Copy ที่ปลอดภัยทุกเบราว์เซอร์
-            const textArea = document.createElement("textarea");
-            textArea.value = text;
-            textArea.style.position = "fixed";
-            textArea.style.left = "-9999px";
-            document.body.appendChild(textArea);
-            textArea.select();
-            try {
-                document.execCommand('copy');
-                showToast("คัดลอกสรุปส่ง LINE เรียบร้อยแล้ว!", "success");
-            } catch (err) {
-                showToast("ไม่สามารถคัดลอกข้อความได้", "error");
-            }
-            document.body.removeChild(textArea);
+            copyTextToClipboard(text, "คัดลอกสรุปส่ง LINE เรียบร้อยแล้ว!");
+        };
+
+        // ==========================================
+        // VOICE INPUT (WEB SPEECH API)
+        // ==========================================
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) return;
+
+            recognition = new SpeechRecognition();
+            recognition.lang = voiceLang;
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+            recognition.continuous = false;
+
+            recognition.onstart = () => {
+                isListening = true;
+                const btn = document.getElementById("voice-btn");
+                btn.classList.remove("bg-indigo-600", "hover:bg-indigo-700");
+                btn.classList.add("bg-red-600", "animate-pulse");
+                document.getElementById("voice-btn-text").textContent = "ฟังอยู่...";
+                document.getElementById("voice-listening-bar").classList.remove("hidden");
+                document.getElementById("voice-live-text").textContent = "กำลังฟังเสียง... พูดรหัส Part ได้เลย";
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = "";
+                let finalTranscript = "";
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+
+                const rawText = finalTranscript || interimTranscript;
+                const parsedCode = parseSpokenPartCode(rawText);
+                document.getElementById("voice-live-text").textContent = `ได้ยิน: "${rawText}" ➔ ${parsedCode}`;
+
+                if (finalTranscript) {
+                    const partInput = document.getElementById("part-input");
+                    partInput.value = parsedCode;
+                    document.getElementById("clear-part-btn").classList.toggle("hidden", !parsedCode);
+                    window.showToast(`แปลงเสียงเป็น: ${parsedCode}`, "success");
+                }
+            };
+
+            recognition.onerror = (event) => {
+                if (event.error === "not-allowed") {
+                    window.showToast("กรุณาอนุญาตสิทธิ์การใช้ไมโครโฟน", "error");
+                } else if (event.error !== "aborted") {
+                    window.showToast("ไม่ได้ยินเสียง กรุณาลองพูดใหม่อีกครั้ง", "error");
+                }
+                resetVoiceUI();
+            };
+
+            recognition.onend = () => {
+                resetVoiceUI();
+            };
         }
 
-        // ระบบสแกนบาร์โค้ดผ่านกล้องมือถือ (BarcodeDetector API + Camera Stream)
-        async function openBarcodeScanner() {
-            const modal = document.getElementById('scanner-modal');
-            const video = document.getElementById('scanner-video');
-            const status = document.getElementById('scanner-status');
-            modal.classList.remove('hidden');
+        window.toggleVoiceLang = function () {
+            voiceLang = voiceLang === "th-TH" ? "en-US" : "th-TH";
+            document.getElementById("voice-lang-label").textContent =
+                voiceLang === "th-TH" ? "ภาษาพูด: EN/TH" : "ภาษาพูด: EN ล้วน";
+            if (recognition) recognition.lang = voiceLang;
+            window.showToast(voiceLang === "th-TH" ? "โหมดพูด: ไทย + อังกฤษ" : "โหมดพูด: ภาษาอังกฤษ (EN)", "info");
+        };
+
+        window.toggleVoiceInput = function () {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                window.showToast("เบราว์เซอร์นี้ไม่รองรับการสั่งงานด้วยเสียง (แนะนำ Chrome บน Android)", "error");
+                return;
+            }
+            if (!recognition) initSpeechRecognition();
+
+            if (isListening) {
+                window.stopVoiceInput();
+            } else {
+                try {
+                    recognition.lang = voiceLang;
+                    recognition.start();
+                } catch (e) {
+                    resetVoiceUI();
+                }
+            }
+        };
+
+        window.stopVoiceInput = function () {
+            if (recognition && isListening) {
+                try { recognition.stop(); } catch (e) {}
+            }
+            resetVoiceUI();
+        };
+
+        function resetVoiceUI() {
+            isListening = false;
+            const btn = document.getElementById("voice-btn");
+            if (btn) {
+                btn.classList.remove("bg-red-600", "animate-pulse");
+                btn.classList.add("bg-indigo-600", "hover:bg-indigo-700");
+                document.getElementById("voice-btn-text").textContent = "พูด";
+                document.getElementById("voice-listening-bar").classList.add("hidden");
+            }
+        }
+
+        function parseSpokenPartCode(text) {
+            let result = String(text || "").trim();
+
+            result = result
+                .replace(/ขีดกลาง|ขีด|แดช|dash|hyphen/gi, "-")
+                .replace(/ทับ|สแลช|slash/gi, "/")
+                .replace(/จุด|ดอท|dot/gi, ".")
+                .replace(/อันเดอร์สกอร์|underscore/gi, "_");
+
+            const thaiDigits = { "๐": "0", "๑": "1", "๒": "2", "๓": "3", "๔": "4", "๕": "5", "๖": "6", "๗": "7", "๘": "8", "๙": "9" };
+            result = result.replace(/[๐-๙]/g, (m) => thaiDigits[m]);
+
+            const thaiNumWords = [
+                [/ศูนย์/g, "0"], [/หนึ่ง|เอ็ด/g, "1"], [/สอง|ยี่/g, "2"], [/สาม/g, "3"], [/สี่/g, "4"],
+                [/ห้า/g, "5"], [/หก/g, "6"], [/เจ็ด/g, "7"], [/แปด/g, "8"], [/เก้า/g, "9"]
+            ];
+            thaiNumWords.forEach(([regex, digit]) => {
+                result = result.replace(regex, digit);
+            });
+
+            const phoneticMap = [
+                [/เอบี/g, "AB"], [/เอ/g, "A"],
+                [/บี/g, "B"], [/ซี/g, "C"], [/ดี/g, "D"], [/อี/g, "E"],
+                [/เอฟ/g, "F"], [/จี/g, "G"], [/เอช/g, "H"], [/ไอ/g, "I"],
+                [/เจ/g, "J"], [/เค/g, "K"], [/แอล/g, "L"], [/เอ็ม/g, "M"],
+                [/เอ็น/g, "N"], [/โอ/g, "O"], [/พี/g, "P"], [/คิว/g, "Q"],
+                [/อาร์|อา/g, "R"], [/เอส/g, "S"], [/ที/g, "T"], [/ยู/g, "U"],
+                [/วี/g, "V"], [/ดับเบิลยู|ดับเบิ้ลยู/g, "W"], [/เอ็กซ์|เอ็ก/g, "X"],
+                [/วาย/g, "Y"], [/แซด|ซีด/g, "Z"]
+            ];
+            phoneticMap.forEach(([regex, letter]) => {
+                result = result.replace(regex, letter);
+            });
+
+            return result.replace(/\s+/g, "").toUpperCase();
+        }
+
+        // ==========================================
+        // BARCODE / QR SCANNER (html5-qrcode + fallback)
+        // ==========================================
+        window.openBarcodeScanner = async function () {
+            const modal = document.getElementById("scanner-modal");
+            const readerEl = document.getElementById("html5-reader");
+            const videoEl = document.getElementById("scanner-video");
+            const statusEl = document.getElementById("scanner-status");
+
+            modal.classList.remove("hidden");
+            readerEl.classList.remove("hidden");
+            videoEl.classList.add("hidden");
+            statusEl.textContent = "กำลังเปิดกล้อง...";
+
+            const onCodeDetected = (rawCode) => {
+                const code = String(rawCode || "").trim().toUpperCase();
+                if (!code) return;
+                document.getElementById("part-input").value = code;
+                document.getElementById("clear-part-btn").classList.remove("hidden");
+                window.closeBarcodeScanner();
+                window.showToast(`สแกนสำเร็จ: ${code}`, "success");
+                document.getElementById("counted-qty").focus();
+            };
+
+            if (typeof window.Html5Qrcode !== "undefined") {
+                try {
+                    html5QrCode = new window.Html5Qrcode("html5-reader");
+                    statusEl.textContent = "พร้อมสแกน! นำบาร์โค้ดหรือ QR มาจ่อในกรอบ";
+                    await html5QrCode.start(
+                        { facingMode: "environment" },
+                        { fps: 10, qrbox: { width: 250, height: 140 } },
+                        (decodedText) => onCodeDetected(decodedText),
+                        () => {}
+                    );
+                    return;
+                } catch (err) {
+                    console.warn("Html5Qrcode start failed, trying native fallback:", err);
+                    html5QrCode = null;
+                }
+            }
+
+            // Native fallback
+            readerEl.classList.add("hidden");
+            videoEl.classList.remove("hidden");
 
             try {
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                     throw new Error("เบราว์เซอร์ไม่รองรับการเปิดกล้อง");
                 }
-
                 scannerStream = await navigator.mediaDevices.getUserMedia({
                     video: { facingMode: "environment" },
                     audio: false
                 });
-                video.srcObject = scannerStream;
+                videoEl.srcObject = scannerStream;
 
-                // ตรวจสอบว่าเบราว์เซอร์รองรับ Native BarcodeDetector หรือไม่ (Chrome on Android รองรับ)
-                if ('BarcodeDetector' in window) {
-                    const barcodeDetector = new BarcodeDetector({
-                        formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'qr_code', 'upc_a', 'upc_e']
+                if ("BarcodeDetector" in window) {
+                    const detector = new window.BarcodeDetector({
+                        formats: ["code_128", "code_39", "ean_13", "ean_8", "qr_code", "upc_a", "upc_e"]
                     });
-                    status.textContent = "พร้อมสแกน! นำบาร์โค้ดสินค้ามาไว้ในกรอบ";
-
+                    statusEl.textContent = "พร้อมสแกน! นำบาร์โค้ดมาจ่อในกรอบ";
                     scannerInterval = setInterval(async () => {
-                        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                        if (videoEl.readyState === videoEl.HAVE_ENOUGH_DATA) {
                             try {
-                                const barcodes = await barcodeDetector.detect(video);
-                                if (barcodes.length > 0) {
-                                    const code = barcodes[0].rawValue.toUpperCase();
-                                    document.getElementById('part-input').value = code;
-                                    document.getElementById('clear-part-btn').classList.remove('hidden');
-                                    closeBarcodeScanner();
-                                    showToast(`สแกนสำเร็จ: ${code}`, "success");
-                                    document.getElementById('counted-qty').focus();
-                                }
-                            } catch (e) { /* ignore frame error */ }
+                                const found = await detector.detect(videoEl);
+                                if (found.length > 0) onCodeDetected(found[0].rawValue);
+                            } catch (e) {}
                         }
                     }, 350);
                 } else {
-                    status.textContent = "เปิดกล้องแล้ว (อุปกรณ์นี้ไม่รองรับการอ่านบาร์โค้ดอัตโนมัติ กรุณากลับไปพิมพ์เลข Part)";
+                    statusEl.textContent = "เปิดกล้องแล้ว แต่อุปกรณ์นี้ไม่รองรับการอ่านบาร์โค้ดอัตโนมัติ";
                 }
             } catch (err) {
-                status.textContent = "ไม่สามารถเข้าถึงกล้องได้ กรุณาอนุญาตสิทธิ์กล้อง หรือพิมพ์เลข Part เอง";
+                statusEl.textContent = "ไม่สามารถเข้าถึงกล้องได้ กรุณาอนุญาตสิทธิ์กล้อง หรือพิมพ์เลข Part เอง";
             }
-        }
+        };
 
-        function closeBarcodeScanner() {
+        window.closeBarcodeScanner = async function () {
+            if (html5QrCode) {
+                try {
+                    if (html5QrCode.isScanning) await html5QrCode.stop();
+                    await html5QrCode.clear();
+                } catch (e) {}
+                html5QrCode = null;
+            }
             if (scannerInterval) {
                 clearInterval(scannerInterval);
                 scannerInterval = null;
             }
             if (scannerStream) {
-                scannerStream.getTracks().forEach(track => track.stop());
+                scannerStream.getTracks().forEach((t) => t.stop());
                 scannerStream = null;
             }
-            document.getElementById('scanner-modal').classList.add('hidden');
-        }
+            document.getElementById("scanner-modal").classList.add("hidden");
+        };
 
-        // แสดง Toast แจ้งเตือนด้านล่าง
-        let toastTimeout = null;
-        function showToast(message, type = "success") {
-            const toast = document.getElementById('toast');
-            const msgEl = document.getElementById('toast-message');
-            const iconEl = document.getElementById('toast-icon');
+        // ==========================================
+        // FIREBASE SETTINGS MODAL
+        // ==========================================
+        window.openFirebaseModal = function () {
+            const modal = document.getElementById("firebase-modal");
+            const sourceEl = document.getElementById("fb-modal-source");
+            const { config, source } = getEffectiveFirebaseConfig();
+
+            const sourceLabels = {
+                localStorage: "แหล่งค่าคอนฟิก: บันทึกในเบราว์เซอร์เครื่องนี้",
+                hardcoded: "แหล่งค่าคอนฟิก: ฝังในโค้ด (GitHub Pages)",
+                preview: "แหล่งค่าคอนฟิก: โหมดทดสอบ (Preview)",
+                none: "แหล่งค่าคอนฟิก: ยังไม่ได้ตั้งค่า"
+            };
+            sourceEl.textContent = sourceLabels[source] || sourceLabels.none;
+
+            const fields = ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"];
+            fields.forEach((key) => {
+                const input = document.getElementById(`fb-${key}`);
+                if (input) input.value = config && config[key] ? config[key] : "";
+            });
+            document.getElementById("fb-paste-area").value = "";
+
+            if (lastFirestoreError && lastFirestoreError.code === "permission-denied") {
+                updatePermissionAlertUI(lastFirestoreError);
+            } else {
+                updatePermissionAlertUI(null);
+            }
+
+            modal.classList.remove("hidden");
+            refreshIcons();
+        };
+
+        window.closeFirebaseModal = function () {
+            document.getElementById("firebase-modal").classList.add("hidden");
+        };
+
+        window.parseFirebasePaste = function () {
+            const raw = document.getElementById("fb-paste-area").value || "";
+            const keys = ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"];
+            keys.forEach((key) => {
+                const regex = new RegExp(`["']?${key}["']?\\s*:\\s*["']([^"']+)["']`);
+                const match = raw.match(regex);
+                if (match && match[1]) {
+                    const input = document.getElementById(`fb-${key}`);
+                    if (input) input.value = match[1].trim();
+                }
+            });
+        };
+
+        window.saveAndConnectFirebase = async function () {
+            const cfg = {
+                apiKey: document.getElementById("fb-apiKey").value.trim(),
+                authDomain: document.getElementById("fb-authDomain").value.trim(),
+                projectId: document.getElementById("fb-projectId").value.trim(),
+                storageBucket: document.getElementById("fb-storageBucket").value.trim(),
+                messagingSenderId: document.getElementById("fb-messagingSenderId").value.trim(),
+                appId: document.getElementById("fb-appId").value.trim()
+            };
+
+            if (!isValidConfig(cfg)) {
+                window.showToast("กรุณากรอก apiKey และ projectId ให้ถูกต้อง", "error");
+                return;
+            }
+
+            try {
+                localStorage.setItem(LOCAL_FB_CONFIG_KEY, JSON.stringify(cfg));
+            } catch (e) {}
+
+            window.closeFirebaseModal();
+            window.showToast("กำลังเชื่อมต่อ Firebase...", "info");
+            await initFirebaseConnection();
+        };
+
+        window.clearSavedFirebaseConfig = async function () {
+            try {
+                localStorage.removeItem(LOCAL_FB_CONFIG_KEY);
+            } catch (e) {}
+            window.closeFirebaseModal();
+            window.showToast("ล้างค่า Firebase ที่บันทึกในเครื่องแล้ว", "info");
+            await initFirebaseConnection();
+        };
+
+        window.copyFirestoreRules = function () {
+            const snippet = document.getElementById("fb-rules-snippet").textContent || "";
+            if (snippet) {
+                copyTextToClipboard(snippet, "คัดลอกโค้ด Firestore Rules เรียบร้อยแล้ว!");
+            }
+        };
+
+        // ==========================================
+        // TOAST NOTIFICATION (Safe for Lucide SVG)
+        // ==========================================
+        window.showToast = function (message, type = "success") {
+            const toast = document.getElementById("toast");
+            const msgEl = document.getElementById("toast-message");
+            const iconWrap = document.getElementById("toast-icon-wrap");
+            if (!toast || !msgEl) return;
 
             msgEl.textContent = message;
-            if (type === "error") {
-                iconEl.setAttribute('data-lucide', 'alert-circle');
-                iconEl.className = "w-5 h-5 text-red-400 shrink-0";
-            } else if (type === "info") {
-                iconEl.setAttribute('data-lucide', 'info');
-                iconEl.className = "w-5 h-5 text-blue-400 shrink-0";
-            } else {
-                iconEl.setAttribute('data-lucide', 'check-circle-2');
-                iconEl.className = "w-5 h-5 text-emerald-400 shrink-0";
-            }
-            lucide.createIcons();
 
-            toast.classList.remove('hidden');
-            toast.classList.remove('toast-enter');
-            void toast.offsetWidth; // trigger reflow
-            toast.classList.add('toast-enter');
+            if (iconWrap) {
+                let iconName = "check-circle-2";
+                let colorClass = "text-emerald-400";
+                if (type === "error") {
+                    iconName = "alert-circle";
+                    colorClass = "text-red-400";
+                } else if (type === "info") {
+                    iconName = "info";
+                    colorClass = "text-blue-400";
+                }
+                iconWrap.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5 ${colorClass}"></i>`;
+                refreshIcons();
+            }
+
+            toast.classList.remove("hidden");
+            toast.classList.remove("toast-enter");
+            void toast.offsetWidth;
+            toast.classList.add("toast-enter");
 
             if (toastTimeout) clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => {
-                toast.classList.add('hidden');
-            }, 2600);
+                toast.classList.add("hidden");
+            }, 2800);
+        };
+
+        // เริ่มต้นแอปเมื่อ DOM พร้อม
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", initApp);
+        } else {
+            initApp();
         }
     </script>
 </body>
