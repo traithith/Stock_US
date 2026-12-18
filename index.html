@@ -23,8 +23,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- SheetJS สำหรับอ่านไฟล์ stock_us.xlsx / .xls / .csv โดยตรง -->
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.full.min.js"></script>
+    <!-- SheetJS สำหรับอ่านไฟล์ stock_us.xlsx / .xls / .csv (พร้อมระบบสลับ CDN สำรองอัตโนมัติใน JS) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <!-- HTML5 QR Code & Barcode Scanner -->
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
@@ -2078,6 +2078,122 @@ service cloud.firestore {
         // ==========================================
         // EXCEL / CSV IMPORTER (stock_us.xlsx)
         // ==========================================
+        function encodeColLetter(colIdx) {
+            let n = Number(colIdx) || 0;
+            let s = "";
+            while (n >= 0) {
+                s = String.fromCharCode((n % 26) + 65) + s;
+                n = Math.floor(n / 26) - 1;
+            }
+            return s;
+        }
+
+        function loadScriptWithTimeout(url, timeoutMs = 8000) {
+            return new Promise((resolve) => {
+                const script = document.createElement("script");
+                script.src = url;
+                script.async = true;
+                let settled = false;
+                const done = (ok) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    resolve(ok);
+                };
+                const timer = setTimeout(() => {
+                    script.remove();
+                    done(false);
+                }, timeoutMs);
+                script.onload = () => done(typeof window.XLSX !== "undefined");
+                script.onerror = () => {
+                    script.remove();
+                    done(false);
+                };
+                document.head.appendChild(script);
+            });
+        }
+
+        let xlsxLoadPromise = null;
+        async function ensureXLSXLoaded() {
+            if (typeof window.XLSX !== "undefined") return true;
+            if (xlsxLoadPromise) return xlsxLoadPromise;
+
+            xlsxLoadPromise = (async () => {
+                const cdnUrls = [
+                    "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js",
+                    "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
+                    "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+                    "https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.full.min.js"
+                ];
+                for (const url of cdnUrls) {
+                    const ok = await loadScriptWithTimeout(url, 8000);
+                    if (ok && typeof window.XLSX !== "undefined") return true;
+                }
+                return typeof window.XLSX !== "undefined";
+            })();
+
+            const loaded = await xlsxLoadPromise;
+            if (!loaded) xlsxLoadPromise = null;
+            return loaded;
+        }
+
+        function parseCsvTextToMatrix(rawText) {
+            const text = String(rawText || "").replace(/^\uFEFF/, "");
+            const rows = [];
+            let currentRow = [];
+            let currentCell = "";
+            let inQuotes = false;
+
+            for (let i = 0; i < text.length; i++) {
+                const ch = text[i];
+                const next = text[i + 1];
+                if (inQuotes) {
+                    if (ch === '"' && next === '"') {
+                        currentCell += '"';
+                        i++;
+                    } else if (ch === '"') {
+                        inQuotes = false;
+                    } else {
+                        currentCell += ch;
+                    }
+                } else {
+                    if (ch === '"') {
+                        inQuotes = true;
+                    } else if (ch === ",") {
+                        currentRow.push(currentCell);
+                        currentCell = "";
+                    } else if (ch === "\r" && next === "\n") {
+                        currentRow.push(currentCell);
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentCell = "";
+                        i++;
+                    } else if (ch === "\n" || ch === "\r") {
+                        currentRow.push(currentCell);
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentCell = "";
+                    } else {
+                        currentCell += ch;
+                    }
+                }
+            }
+            if (currentCell !== "" || currentRow.length > 0) {
+                currentRow.push(currentCell);
+                rows.push(currentRow);
+            }
+            return rows;
+        }
+
+        function createCsvFallbackWorkbook(csvText, sheetName = "CSV") {
+            return {
+                SheetNames: [sheetName],
+                Sheets: {
+                    [sheetName]: { __matrix: parseCsvTextToMatrix(csvText) }
+                }
+            };
+        }
+
         function autoDetectHeaderRow(matrix) {
             let bestHeaderIdx = 0;
             let bestScore = -1;
@@ -2103,7 +2219,7 @@ service cloud.firestore {
             const maxCols = Math.max(headerRow.length, ...matrix.slice(headerIdx, headerIdx + 6).map((r) => (r || []).length));
             const colLabels = [];
             for (let c = 0; c < maxCols; c++) {
-                const colLetter = window.XLSX.utils.encode_col(c);
+                const colLetter = encodeColLetter(c);
                 const hText = String(headerRow[c] || "").trim();
                 colLabels.push({ index: c, label: hText ? `${colLetter}: ${hText}` : `คอลัมน์ ${colLetter}`, raw: hText.toLowerCase() });
             }
@@ -2150,17 +2266,20 @@ service cloud.firestore {
         }
 
         window.loadRepoStockFile = async function (openMappingModal = false) {
-            if (typeof window.XLSX === "undefined") {
-                if (openMappingModal) window.showToast("ไม่สามารถโหลดตัวอ่าน Excel ได้ กรุณาเชื่อมต่ออินเทอร์เน็ต", "error");
-                return false;
-            }
             if (window.location.protocol === "file:") {
                 if (openMappingModal) window.showToast("โหมดเปิดไฟล์ในเครื่องไม่สามารถดึงไฟล์อัตโนมัติได้ กรุณากด 'เลือกไฟล์ Excel จากเครื่อง'", "info");
                 return false;
             }
 
+            if (openMappingModal) window.showToast("กำลังโหลดไฟล์ stock_us.xlsx จาก GitHub...", "info");
+
+            const xlsxReady = await ensureXLSXLoaded();
+            if (!xlsxReady) {
+                if (openMappingModal) window.showToast("โหลดตัวอ่าน Excel ไม่สำเร็จ ลองเซฟไฟล์เป็น .csv แล้วกดเลือกไฟล์จากเครื่องแทนได้", "error");
+                return false;
+            }
+
             try {
-                if (openMappingModal) window.showToast("กำลังโหลดไฟล์ stock_us.xlsx จาก GitHub...", "info");
                 const res = await fetch(`${REPO_STOCK_FILE_URL}?t=${Date.now()}`, { cache: "no-store" });
                 if (!res.ok) {
                     if (openMappingModal) window.showToast("ยังไม่พบไฟล์ stock_us.xlsx บน GitHub (วางไฟล์คู่กับ index.html ก่อน)", "error");
@@ -2229,43 +2348,56 @@ service cloud.firestore {
             }, 150);
         };
 
-        window.handleExcelFileSelected = function (event) {
+        window.handleExcelFileSelected = async function (event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
             event.target.value = "";
 
-            if (typeof window.XLSX === "undefined") {
-                window.showToast("ไม่สามารถโหลดตัวอ่าน Excel ได้ กรุณาเชื่อมต่ออินเทอร์เน็ต", "error");
+            pendingFileName = file.name;
+            const isCsvFile = /\.csv$/i.test(file.name);
+
+            window.showToast("กำลังอ่านไฟล์...", "info");
+            const xlsxReady = await ensureXLSXLoaded();
+
+            if (!xlsxReady && !isCsvFile) {
+                window.showToast("โหลดตัวอ่าน .xlsx ไม่สำเร็จ กรุณาลองเซฟเป็น .csv แล้วนำเข้าใหม่", "error");
                 return;
             }
 
-            pendingFileName = file.name;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    pendingWorkbook = window.XLSX.read(data, { type: "array" });
+            const openWorkbookModal = (wb) => {
+                pendingWorkbook = wb;
+                const sheetSelect = document.getElementById("excel-sheet-select");
+                sheetSelect.innerHTML = pendingWorkbook.SheetNames.map((name, i) =>
+                    `<option value="${escapeHtml(name)}">${i + 1}. ${escapeHtml(name)}</option>`
+                ).join("");
 
-                    const sheetSelect = document.getElementById("excel-sheet-select");
-                    sheetSelect.innerHTML = pendingWorkbook.SheetNames.map((name, i) =>
-                        `<option value="${escapeHtml(name)}">${i + 1}. ${escapeHtml(name)}</option>`
-                    ).join("");
-
-                    document.getElementById("excel-file-label").textContent = pendingFileName;
-                    loadPendingSheet(pendingWorkbook.SheetNames[0]);
-                    document.getElementById("excel-mapping-modal").classList.remove("hidden");
-                    refreshIcons();
-                } catch (err) {
-                    console.error("Excel parse error:", err);
-                    window.showToast("อ่านไฟล์ Excel ไม่สำเร็จ กรุณาตรวจสอบไฟล์", "error");
-                }
+                document.getElementById("excel-file-label").textContent = pendingFileName;
+                loadPendingSheet(pendingWorkbook.SheetNames[0]);
+                document.getElementById("excel-mapping-modal").classList.remove("hidden");
+                refreshIcons();
             };
-            reader.readAsArrayBuffer(file);
+
+            try {
+                if (!xlsxReady && isCsvFile) {
+                    const text = await file.text();
+                    openWorkbookModal(createCsvFallbackWorkbook(text, "CSV"));
+                    return;
+                }
+
+                const arrayBuffer = await file.arrayBuffer();
+                const wb = window.XLSX.read(new Uint8Array(arrayBuffer), { type: "array" });
+                openWorkbookModal(wb);
+            } catch (err) {
+                console.error("Excel parse error:", err);
+                window.showToast("อ่านไฟล์ไม่สำเร็จ กรุณาตรวจสอบไฟล์", "error");
+            }
         };
 
         function loadPendingSheet(sheetName) {
             const ws = pendingWorkbook.Sheets[sheetName];
-            pendingSheetMatrix = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+            pendingSheetMatrix = ws && Array.isArray(ws.__matrix)
+                ? ws.__matrix
+                : window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
 
             const maxScan = Math.min(10, pendingSheetMatrix.length);
             const bestHeaderIdx = autoDetectHeaderRow(pendingSheetMatrix);
