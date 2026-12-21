@@ -22,7 +22,11 @@ async function main() {
   const auth = getAuth(app);
   const db = getFirestore(app);
 
-  await signInAnonymously(auth);
+try {
+    await signInAnonymously(auth);
+  } catch (e) {
+    console.log("ข้าม Anonymous Auth แล้วดึงข้อมูลจาก Firestore โดยตรง...");
+  }
   const snap = await getDocs(collection(db, COLLECTION_NAME));
 
   const records = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
